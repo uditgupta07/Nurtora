@@ -17,6 +17,6 @@ Run the app at [localhost:8000](http://127.0.0.1:8000/) and verify the synthetic
 
 ## Restore a prior working version
 
-Inspect history with `git log --oneline --decorate` and `git tag --list`. For a non-destructive historical preview use a new Git worktree, for example `git worktree add --detach ../nurtora-recovery <verified-tag>`. Run the fresh setup there with a separate local database. For a rollback of the shared source branch, review the affected commits and use `git revert` followed by tests and a normal push. Preserve live working files.
+Inspect history with `git log --oneline --decorate` and `git tag --list`. The first verified remote release tag is `v0.1.1`. For a non-destructive historical preview use a new Git worktree, for example `git worktree add --detach ../nurtora-recovery v0.1.1`. Run the fresh setup there with a separate local database. For a rollback of the shared source branch, review the affected commits and use `git revert` followed by tests and a normal push. Preserve live working files.
 
 Git backs up source only. Independently back up protected local data and keys with the documented [snapshot and recovery process](docs/DEPLOYMENT.md). Never add these materials to Git.
