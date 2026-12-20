@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## 0.1.1 — 2026-12-21
+
+- Removed the unused direct `sharp` development dependency in the vulnerable 0.34 series. Next.js retains its patched 0.35.6 dependency. The revised npm lockfile passed the registry audit with zero vulnerabilities.
+- Verified authenticated Git access and the task synchronization fetch against the private repository. Hosted application verification, Python dependency audit, lint and source-history secret scan passed on the initial workflow.
+
 ## 0.1.0 — 2026-12-21
 
 - Initial source-control baseline for the working Nurtora local MVP.

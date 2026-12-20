@@ -2,11 +2,13 @@
 
 **21 December 2026 · Local Phase 2 health journal milestone verified.** This is a working synthetic-data demonstration for adults. No deployment, real payment, real consultation, external model call or professional sign-off. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. A working static Next.js export is included. The FastAPI server applies nine SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies nine SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
 ## Source control and project handover
 
 The actual application root is connected to the private GitHub repository [uditgupta07/Nurtora](https://github.com/uditgupta07/Nurtora) on main. The initial source commit passed 41 Python tests, 11 Node tests, the production client build, syntax lint, and the staged path and credential-pattern checks. The application root now has repository-level development instructions, project context, decisions, handover documentation and a staged-file security check. Task synchronization fetches main before changes and verifies the exact remote commit after a successful normal push. Git excludes local runtime files, generated builds, credentials and data. The working application and previously verified features are preserved.
+
+The first hosted Actions run passed the clean Docker build, client and API tests, smoke checks, lint, Python audit, staged path checks and Gitleaks history scan. Its npm audit reported a vulnerable unused direct sharp 0.34.5 dependency. Removed that redundant dependency, retaining Next.js' patched sharp 0.35.6. The revised registry audit found zero vulnerabilities. See the [initial workflow](https://github.com/uditgupta07/Nurtora/actions/runs/50672205539) and [current workflow history](https://github.com/uditgupta07/Nurtora/actions).
 
 ## Latest implementation
 
@@ -43,7 +45,7 @@ The starting tree contained the app source, a compiled web export and early test
 | 2 · Daily care | Sleep timer, feeding, diapers, observations, measurement charts, encrypted document copies, shared calendar, handovers, manual check-ups, lessons and a printable visit summary. | Production-grade document handling, reviewed vaccine automation, validated growth interpretation, custom permission categories, push and stronger concurrent editing. |
 | 3 · Personalisation | Local source retrieval and English, Hindi and Hinglish responses for covered topics. Memory controls, device-dependent speech, family explanation, practice simulator and wellbeing. | Broader dialogue evaluation, embeddings, reviewed regional translations, voice/device trials, safe image/OCR and document understanding. |
 | 4 · Commercial | Free, Premium and Family simulations, trial, coupon, plan change history, synthetic expert appointments and separate local admin with incident tools, snapshot review and explicit recipe publication. | No money or expert service is live. Need entitlements, provider and store verification, real professional credentials, secure video/messages and audited publication controls. |
-| 5 · Release preparation | Production client build, loopback launch, backup drill, safety tests, CI and Docker files, security and deployment notes. | No Docker daemon or hosted CI run here. Production requires TLS, encrypted primary storage, PostgreSQL policies, independent security, legal and accessibility reviews, monitoring and operational recovery exercises. |
+| 5 · Release preparation | Production client build, loopback launch, backup drill, safety tests, hosted Docker verification, security and deployment notes. | Production requires TLS, encrypted primary storage, PostgreSQL policies, independent security, legal and accessibility reviews, monitoring and operational recovery exercises. |
 
 ## Verification record
 

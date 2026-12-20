@@ -2,7 +2,7 @@
 
 ## Fresh clone
 
-Authenticate Git with your authorised GitHub account. The repository is intended to be private.
+Authenticate Git with your authorised GitHub account. The private repository is owned by uditgupta07. Git Credential Manager supports normal authenticated HTTPS operations.
 
 ```sh
 git clone https://github.com/uditgupta07/Nurtora.git
