@@ -6,7 +6,7 @@ Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [t
 
 ## Source control and project handover
 
-The application root now has repository-level development instructions, project context, decisions, handover documentation and a staged-file security check. Task synchronization fetches main before changes and verifies the exact remote commit after a successful normal push. Git excludes local runtime files, generated builds, credentials and data. The working application and previously verified features are preserved.
+The actual application root is connected to the private GitHub repository [uditgupta07/Nurtora](https://github.com/uditgupta07/Nurtora) on main. The initial source commit passed 41 Python tests, 11 Node tests, the production client build, syntax lint, and the staged path and credential-pattern checks. The application root now has repository-level development instructions, project context, decisions, handover documentation and a staged-file security check. Task synchronization fetches main before changes and verifies the exact remote commit after a successful normal push. Git excludes local runtime files, generated builds, credentials and data. The working application and previously verified features are preserved.
 
 ## Latest implementation
 
