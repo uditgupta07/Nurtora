@@ -5,7 +5,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from .auth import Input, cookie
-from .storage import account, audit, check, child_access, session, stamp, state, uid
+from .storage import (
+    account,
+    audit,
+    check,
+    child_access,
+    member_categories,
+    record_access,
+    session,
+    stamp,
+    state,
+    uid,
+)
 from .family import valid_date
 from datetime import datetime
 
@@ -27,7 +38,7 @@ class Finish(Input):
 def ensure_editor(db, req, child):
     user, family, role = account(db, cookie(req))
     child_access(db, family, child, user)
-    check(role in {"owner", "parent", "caregiver"})
+    check(record_access("sleep", role, True, True, member_categories(db, family, user)))
     return user
 
 

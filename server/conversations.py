@@ -12,6 +12,7 @@ from .storage import (
     audit,
     check,
     child_access,
+    member_categories,
     session,
     stamp,
     state,
@@ -87,6 +88,11 @@ def ask(payload: Prompt, req: Request):
     with session(req.app.state.db) as db:
         check((user, family, role) == account(db, cookie(req)))
         child_access(db, family, child_id, user)
+        check(
+            visible["family"]["categories"] == member_categories(db, family, user),
+            "Sharing permissions changed. Ask again with the latest access.",
+            409,
+        )
         db.execute(
             """INSERT INTO messages(id,child,user,at,question,answer,mode,style,language)
                       VALUES(?,?,?,?,?,?,?,?,?)""",

@@ -120,7 +120,7 @@ function Routine({ ctx, meals, activity, at }) {
         </div>
       ))}
       <div className="between routineFooter">
-        {!viewer && (
+        {ctx.canWrite("task") && (
           <button
             className="link"
             disabled={pending}
@@ -309,17 +309,12 @@ export function Home(ctx) {
         </button>
       </div>
       <div className="quick">
-        {quick
-          .filter((k) => ctx.parent || k !== "growth")
-          .map((k) => (
-            <button
-              key={k}
-              onClick={() => (viewer ? go("History", k) : log(k))}
-            >
-              <Badge kind={k} size={25} />
-              {kinds[k]}
-            </button>
-          ))}
+        {quick.filter(ctx.canRead).map((k) => (
+          <button key={k} onClick={() => (viewer ? go("History", k) : log(k))}>
+            <Badge kind={k} size={25} />
+            {kinds[k]}
+          </button>
+        ))}
       </div>
       {help && (
         <Modal title="One thing for now" onClose={() => setHelp(false)}>
@@ -350,7 +345,9 @@ export function Home(ctx) {
         </Modal>
       )}
       <div className="homeGrid">
-        <Routine ctx={ctx} meals={meals} activity={activity} at={at} />
+        {ctx.canRead("task") && (
+          <Routine ctx={ctx} meals={meals} activity={activity} at={at} />
+        )}
         <div className="stack asideCards">
           <section className="panel totals">
             <div className="between">
@@ -359,19 +356,27 @@ export function Home(ctx) {
                 Reports <ChevronRight size={16} />
               </button>
             </div>
-            {!totals.feed && !totals.sleep && !totals.diaper && (
-              <small className="summaryHint">
-                Feeds, sleep and diapers will appear here as you log them.
-              </small>
-            )}
+            {["feed", "sleep", "diaper"].some(ctx.canRead) &&
+              !totals.feed &&
+              !totals.sleep &&
+              !totals.diaper && (
+                <small className="summaryHint">
+                  Shared care entries will appear here as they are logged.
+                </small>
+              )}
             <div className="row stats">
-              {["feed", "sleep", "diaper"].map((k, i) => (
+              {["feed", "sleep", "diaper"].filter(ctx.canRead).map((k) => (
                 <button key={k} onClick={() => go("History", k)}>
                   <Badge kind={k} />
                   <b>{k === "sleep" ? duration(totals[k]) : totals[k]}</b>
-                  <small>{["Feeds", "Sleep", "Diapers"][i]}</small>
+                  <small>
+                    {{ feed: "Feeds", sleep: "Sleep", diaper: "Diapers" }[k]}
+                  </small>
                 </button>
               ))}
+              {!["feed", "sleep", "diaper"].some(ctx.canRead) && (
+                <small>No daily care totals shared.</small>
+              )}
             </div>
           </section>
           <AskBox go={go} child={child} months={months} />
@@ -413,19 +418,21 @@ export function Home(ctx) {
         </>
       )}
       <div className="pair bottomGrid">
-        <section className="panel">
-          <div className="between">
-            <h2>Coming up</h2>
-            <button className="link" onClick={() => go("Calendar")}>
-              Calendar <ChevronRight size={16} />
-            </button>
-          </div>
-          <List
-            items={upcoming}
-            ctx={ctx}
-            empty="Nothing coming up. Add a reminder or visit in Calendar."
-          />
-        </section>
+        {ctx.canRead("task") && (
+          <section className="panel">
+            <div className="between">
+              <h2>Coming up</h2>
+              <button className="link" onClick={() => go("Calendar")}>
+                Calendar <ChevronRight size={16} />
+              </button>
+            </div>
+            <List
+              items={upcoming}
+              ctx={ctx}
+              empty="Nothing coming up. Add a reminder or visit in Calendar."
+            />
+          </section>
+        )}
         <section className="panel">
           <div className="row">
             <Lightbulb size={20} />
@@ -448,12 +455,13 @@ export function Home(ctx) {
         icon={CalendarDays}
         title="The last seven days"
         sub={
-          week.feed +
-          " feeds · " +
-          week.activity +
-          " activities · " +
-          duration(week.sleep) +
-          " of sleep logged"
+          [
+            ctx.canRead("feed") && week.feed + " feeds",
+            ctx.canRead("activity") && week.activity + " activities",
+            ctx.canRead("sleep") && duration(week.sleep) + " of sleep logged",
+          ]
+            .filter(Boolean)
+            .join(" · ") || "No care totals shared"
         }
         onClick={() => go("Reports")}
       />

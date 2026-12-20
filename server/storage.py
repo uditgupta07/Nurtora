@@ -49,6 +49,17 @@ KINDS = (
     }
 )
 
+CARE_CATEGORIES = {
+    "feeding": {"feed", "plan", "favorite", "food", "grocery", "inventory"},
+    "sleep": {"sleep"},
+    "daily": {"diaper", "mood", "note"},
+    "activities": {"activity", "lesson", "tip"},
+    "schedule": {"task", "reminder", "appointment", "checklist", "announcement"},
+}
+CATEGORY_FOR_KIND = {
+    kind: category for category, kinds in CARE_CATEGORIES.items() for kind in kinds
+}
+
 
 def uid():
     return secrets.token_hex(16)
@@ -156,7 +167,7 @@ def resolve(db, cookie):
     ).fetchone()
     check(user, "Sign in to continue.", 401)
     member = db.execute(
-        """SELECT f.id,f.name,m.role,m.scope FROM families f JOIN members m ON f.id=m.family
+        """SELECT f.id,f.name,m.role,m.scope,m.categories FROM families f JOIN members m ON f.id=m.family
         WHERE m.user=? AND (f.id=? OR f.owner=?) AND (m.expires IS NULL OR m.expires>=?)
         ORDER BY (f.id=?) DESC LIMIT 1""",
         (
@@ -189,12 +200,23 @@ def child_access(db, family, child, user):
     )
 
 
-def record_access(kind, role, mine, write=False):
+def member_categories(db, family, user):
+    row = db.execute(
+        "SELECT categories FROM members WHERE family=? AND user=?", (family, user)
+    ).fetchone()
+    return (
+        json.loads(row["categories"]) if row and row["categories"] is not None else None
+    )
+
+
+def record_access(kind, role, mine, write=False, categories=None):
     if kind in PRIVATE:
         return mine
     if role in {"owner", "parent"}:
         return True
     if kind in PARENT_ONLY:
+        return False
+    if categories is not None and CATEGORY_FOR_KIND.get(kind) not in categories:
         return False
     return not write or (
         role == "caregiver"
@@ -230,11 +252,31 @@ def revision(row):
     return digest(json.dumps([row[k] for k in ("id", "at", "title", "data")]))
 
 
+def child_revision(child):
+    return digest(
+        json.dumps(
+            [child["id"], child["name"], child["dob"], child["profile"]], sort_keys=True
+        )
+    )
+
+
+def grant_revision(row):
+    person = row["id"] if "id" in row.keys() else row["user"]
+    return digest(
+        json.dumps(
+            [person, *[row[k] for k in ("role", "scope", "expires", "categories")]]
+        )
+    )
+
+
 def state(db, cookie):
     user, family = resolve(db, cookie)
     u, f, role = user["id"], family["id"], family["role"]
+    categories = (
+        json.loads(family["categories"]) if family["categories"] is not None else None
+    )
     members = db.execute(
-        """SELECT u.id,u.name,m.role,m.expires,m.scope FROM members m JOIN users u ON m.user=u.id
+        """SELECT u.id,u.name,m.role,m.expires,m.scope,m.categories FROM members m JOIN users u ON m.user=u.id
         WHERE m.family=? AND (m.expires IS NULL OR m.expires>=?)
         AND (? IS NULL OR m.scope IS NULL OR m.scope=?)""",
         (f, stamp()[:10], family["scope"], family["scope"]),
@@ -257,22 +299,31 @@ def state(db, cookie):
                 if key
                 in {"diet", "restrictions", "sleep", "interests", "foods", "languages"}
             }
+            if categories is not None:
+                for field, category in {
+                    "sleep": "sleep",
+                    "foods": "feeding",
+                    "interests": "activities",
+                }.items():
+                    if category not in categories:
+                        profile.pop(field, None)
             if contact:
                 profile["emergency"] = contact
         profile["allergies"] = [
             r[0]
             for r in db.execute(
-                "SELECT name FROM allergies WHERE child=?", (row["id"],)
+                "SELECT name FROM allergies WHERE child=? ORDER BY name", (row["id"],)
             )
         ]
-        children.append(
-            {
-                "id": row["id"],
-                "name": row["name"],
-                "dob": row["dob"],
-                "profile": profile,
-            }
-        )
+        child = {
+            "id": row["id"],
+            "name": row["name"],
+            "dob": row["dob"],
+            "profile": profile,
+        }
+        if role in {"owner", "parent"}:
+            child["revision"] = child_revision(child)
+        children.append(child)
 
     visible_ids = {c["id"] for c in children}
     records = []
@@ -281,7 +332,9 @@ def state(db, cookie):
             LEFT JOIN users u ON u.id=r.user WHERE c.family=? ORDER BY r.at DESC,r.rowid DESC""",
         (f,),
     ):
-        if r["child"] in visible_ids and record_access(r["kind"], role, r["user"] == u):
+        if r["child"] in visible_ids and record_access(
+            r["kind"], role, r["user"] == u, categories=categories
+        ):
             records.append(
                 {
                     "id": r["id"],
@@ -335,6 +388,14 @@ def state(db, cookie):
         if role == "owner"
         else []
     )
+    roster = []
+    for row in members:
+        person = dict(row)
+        raw = person.pop("categories")
+        if role == "owner" or person["id"] == u:
+            person["categories"] = json.loads(raw) if raw is not None else None
+            person["revision"] = grant_revision(row)
+        roster.append(person)
     return {
         "user": {
             "id": u,
@@ -343,7 +404,7 @@ def state(db, cookie):
             "demo": bool(user["demo"]),
             "preferences": json.loads(user["preferences"]),
         },
-        "family": dict(family, members=[dict(m) for m in members]),
+        "family": dict(family, categories=categories, members=roster),
         "children": children,
         "timers": [
             dict(r)
@@ -355,6 +416,7 @@ def state(db, cookie):
                 (f,),
             )
             if r["childId"] in visible_ids
+            and record_access("sleep", role, False, categories=categories)
         ],
         "subscription": sub,
         "recipes": catalogue(db),

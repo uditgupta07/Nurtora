@@ -27,6 +27,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { api, ageLabel, monthsOld, now, dateLabel } from "../model.mjs";
+import { canSee, canEdit, sharingLabel } from "../permissions.mjs";
 import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
 import { Home } from "../home";
@@ -360,12 +361,31 @@ export default function App() {
         if (e.status === 401 && state) signedOut();
         if (
           state &&
-          e.status === 409 &&
-          (path === "records" || path.startsWith("records/"))
+          ((e.status === 409 &&
+            (path === "records" ||
+              path.startsWith("records/") ||
+              path.startsWith("children/") ||
+              path.startsWith("members/"))) ||
+            ([403, 404].includes(e.status) &&
+              (path === "records" ||
+                path.startsWith("records/") ||
+                path.startsWith("sleep/") ||
+                path === "routines")))
         ) {
-          open(null);
+          if (e.status === 409 && path.startsWith("records/")) open(null);
           try {
-            setState(await api("state"));
+            const latest = await api("state");
+            const sharingChanged =
+              latest.family.id !== state.family.id ||
+              latest.family.role !== state.family.role ||
+              latest.family.scope !== state.family.scope ||
+              JSON.stringify(latest.family.categories) !==
+                JSON.stringify(state.family.categories);
+            if (sharingChanged) {
+              open(null);
+              routeTo((r) => ({ ...r, nonce: r.nonce + 1 }));
+            }
+            setState(latest);
           } catch {
             if (state) location.reload();
           }
@@ -442,7 +462,9 @@ export default function App() {
             r.user.id !== state.user.id ||
             r.family.id !== state.family.id ||
             r.family.scope !== state.family.scope ||
-            r.family.role !== state.family.role
+            r.family.role !== state.family.role ||
+            JSON.stringify(r.family.categories) !==
+              JSON.stringify(state.family.categories)
           )
             location.reload();
           else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
@@ -467,7 +489,9 @@ export default function App() {
   }, [p]);
   const child =
       state?.children.find((c) => c.id === active) || state?.children[0],
-    role = state?.family.role;
+    role = state?.family.role,
+    allowed = (kind) => canSee(state?.family, kind),
+    editable = (kind, item) => canEdit(state?.family, kind, item);
   const ctx = {
     state,
     ...route,
@@ -486,11 +510,18 @@ export default function App() {
     owner: role === "owner",
     parent: ["owner", "parent"].includes(role),
     viewer: role === "viewer",
+    canRead: allowed,
+    canWrite: editable,
     records: state?.records.filter((r) => r.childId === child?.id) || [],
     prefs: (preferences) => mutate("user", { preferences }, "PATCH"),
     ask: (q) => go("Ask AI", q),
-    save: (kind, title, data = {}, at) =>
-      mutate("records", { childId: child.id, kind, title, data, at }),
+    save: (kind, title, data = {}, at) => {
+      if (!editable(kind)) {
+        toast("Your family has limited access to this care category.");
+        return Promise.resolve(null);
+      }
+      return mutate("records", { childId: child.id, kind, title, data, at });
+    },
     patch: (id, body) =>
       mutate(
         "records/" + id,
@@ -507,6 +538,10 @@ export default function App() {
         "DELETE",
       ),
     log: (kind, item, at, defaults) => {
+      if (!(item ? allowed(kind) : editable(kind))) {
+        toast("Your family has limited access to this care category.");
+        return;
+      }
       setMsg("");
       open({ kind, item, at, defaults });
     },
@@ -514,8 +549,17 @@ export default function App() {
   if (child) {
     ctx.timer = state.timers?.find((t) => t.childId === child.id);
     ctx.records = resolveMeals(ctx, dayMeals);
-    ctx.plan = (day, rows) =>
-      mutate("routines", { day, childId: child.id, items: planItems(rows) });
+    ctx.plan = (day, rows) => {
+      if (!editable("task")) {
+        toast("Your family has limited access to the shared schedule.");
+        return Promise.resolve(null);
+      }
+      return mutate("routines", {
+        day,
+        childId: child.id,
+        items: planItems(rows),
+      });
+    };
   }
   const Screen = pages[route.page] || Home;
   return (
@@ -551,6 +595,15 @@ export default function App() {
         <Onboard {...ctx} />
       ) : (
         <Frame ctx={ctx}>
+          {state.family.categories != null && (
+            <div className="sharingNotice" role="note">
+              <b>Shared access</b>
+              <span>
+                {sharingLabel(state.family.categories)}. Other care records are
+                private.
+              </span>
+            </div>
+          )}
           <Screen {...ctx} />
         </Frame>
       )}

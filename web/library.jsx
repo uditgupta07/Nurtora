@@ -410,6 +410,18 @@ function Safety() {
 }
 
 function canWrite(p, record) {
+  if (p.canWrite) {
+    const type =
+      record?.kind ||
+      {
+        Nutrition: "feed",
+        Development: "activity",
+        Learning: "lesson",
+        Advice: "tip",
+      }[p.page] ||
+      "feed";
+    return p.canWrite(type, record);
+  }
   const role = p.state?.family?.role;
   if (role === "viewer") return false;
   if (

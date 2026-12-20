@@ -1,6 +1,7 @@
 // Two independent sessions sharing one fictional child. No external accounts.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const url = process.env.NURTORA_TEST_URL || "http://127.0.0.1:8000";
 assert.match(url, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
 async function test() {
@@ -20,6 +21,13 @@ async function test() {
         .first()
         .click();
     const load = async (p) => (await p.request.get(url + "/api/state")).json();
+    const capture = async (p, name) => {
+      if (!process.env.NURTORA_SCREENSHOTS) return;
+      await p.screenshot({
+        path: path.join(process.env.NURTORA_SCREENSHOTS, name + ".png"),
+        animations: "disabled",
+      });
+    };
     const ask = await a.request.post(url + "/api/children", {
       data: { name: "Sibling", dob: "2023-07-04" },
     });
@@ -31,6 +39,12 @@ async function test() {
       await a.locator("select[name=scope] option:checked").innerText(),
       "Mira only",
     );
+    await a.getByRole("checkbox", { name: "Play & learning" }).uncheck();
+    await capture(a, "sharing-desktop");
+    await a.setViewportSize({ width: 390, height: 844 });
+    await capture(a, "sharing-mobile");
+    assert.ok(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
+    await a.setViewportSize({ width: 1280, height: 720 });
     await btn(a, "Generate invite code");
     const code = await a.getByLabel("Invitation code").inputValue();
     await btn(a, "Close");
@@ -44,6 +58,8 @@ async function test() {
     await b.waitForSelector(".hero");
     const guest = await load(b);
     assert.equal(guest.family.role, "caregiver");
+    assert.ok(!guest.family.categories.includes("activities"));
+    assert.ok(guest.family.categories.includes("schedule"));
     assert.equal(guest.children.length, 1);
     assert.equal(guest.children[0].name, "Mira");
     await btn(b, /^Switch child or account · Mira /);
@@ -70,6 +86,41 @@ async function test() {
     );
     await a.reload();
     await btn(a, "Family");
+    await a.getByRole("button", { name: /Edit access for/ }).click();
+    for (const name of ["Feeding & food", "Daily care", "Schedule & handover"])
+      await a.getByRole("checkbox", { name, exact: true }).uncheck();
+    await btn(a, "Save access");
+    await a.getByText("Sharing permissions updated").waitFor();
+    await b.reload();
+    await b.waitForSelector(".hero");
+    const restricted = await load(b);
+    assert.deepEqual(restricted.family.categories, ["sleep"]);
+    assert.ok(restricted.records.every((r) => r.kind === "sleep"));
+    assert.equal(
+      await b
+        .locator(".quick")
+        .getByRole("button", { name: "Feeding", exact: true })
+        .count(),
+      0,
+    );
+    await b.locator(".sharingNotice").getByText(/Sleep/).waitFor();
+    await b.setViewportSize({ width: 390, height: 844 });
+    await capture(b, "restricted-mobile");
+    await b.setViewportSize({ width: 1280, height: 720 });
+    await btn(b, "Reports");
+    assert.equal(
+      await b
+        .getByRole("combobox")
+        .filter({ has: b.locator('option[value="feed"]') })
+        .count(),
+      0,
+    );
+    await btn(b, "Family");
+    assert.equal(
+      await b.getByRole("heading", { name: "Announcements" }).count(),
+      0,
+    );
+    await btn(b, "Home");
     a.once("dialog", (d) => d.accept());
     await btn(a, "Revoke");
     await a
@@ -78,6 +129,26 @@ async function test() {
     await b.reload();
     await b.waitForSelector(".hero");
     assert.notEqual((await load(b)).family.id, guest.family.id);
+    await btn(a, "Manage");
+    await a
+      .getByRole("dialog")
+      .getByRole("button", { name: "Edit", exact: true })
+      .first()
+      .click();
+    const original = (await load(a)).children[0];
+    const changed = await a.request.patch(
+      url + "/api/children/" + original.id,
+      {
+        data: { revision: original.revision, name: "Mira updated" },
+      },
+    );
+    assert.equal(changed.status(), 200);
+    await a.getByLabel("Nickname").fill("Stale draft");
+    await btn(a, "Save profile");
+    await a.getByText(/Another parent updated this profile/).waitFor();
+    assert.equal((await load(a)).children[0].name, "Mira updated");
+    assert.equal(await a.getByLabel("Nickname").inputValue(), "Stale draft");
+    await btn(a, "Close");
     console.log(
       "PASS Two browser sessions, sibling privacy, stale write notice and revoked access",
     );

@@ -11,6 +11,7 @@ from pydantic import Field
 from .auth import Code, Input, Name, cookie, limit
 from .catalogue import check_link
 from .storage import (
+    CARE_CATEGORIES,
     KINDS,
     account,
     audit,
@@ -18,6 +19,8 @@ from .storage import (
     child_access,
     digest,
     instant,
+    grant_revision,
+    member_categories,
     record_access,
     revision,
     session,
@@ -42,6 +45,7 @@ class Child(Input):
 
 
 class ChildPatch(Input):
+    revision: str | None = None
     name: Name | None = None
     dob: str | None = None
     profile: dict | None = None
@@ -66,6 +70,12 @@ class Invite(Input):
     role: Literal["parent", "caregiver", "viewer"]
     childId: str | None = None
     expires: str | None = None
+    categories: list[str] | None = Field(default=None, max_length=len(CARE_CATEGORIES))
+
+
+class AccessPatch(Input):
+    categories: list[str] | None = Field(max_length=len(CARE_CATEGORIES))
+    revision: str
 
 
 class Join(Input):
@@ -286,6 +296,11 @@ def change_child(id: str, payload: ChildPatch, req: Request):
             (c for c in state(db, cookie(req))["children"] if c["id"] == id), None
         )
         check(child, "Child unavailable.", 404)
+        check(
+            payload.revision is None or payload.revision == child["revision"],
+            "Another parent updated this profile. Reopen it before making changes.",
+            409,
+        )
         store_child(
             db,
             family,
@@ -299,11 +314,17 @@ def change_child(id: str, payload: ChildPatch, req: Request):
 
 
 @router.delete("/children/{id}")
-def remove_child(id: str, req: Request):
+def remove_child(id: str, req: Request, revision: str | None = None):
     with session(req.app.state.db) as db:
         user, family, role = account(db, cookie(req))
         check(role == "owner")
         child_access(db, family, id, user)
+        child = next(c for c in state(db, cookie(req))["children"] if c["id"] == id)
+        check(
+            revision is None or revision == child["revision"],
+            "Another parent updated this profile. Reopen it before deleting.",
+            409,
+        )
         db.execute("DELETE FROM children WHERE id=? AND family=?", (id, family))
         audit(db, user, "child.deleted")
         return state(db, cookie(req))
@@ -370,7 +391,9 @@ def create_routine(payload: Routine, req: Request):
     with session(req.app.state.db) as db:
         user, family, role = account(db, cookie(req))
         child_access(db, family, payload.childId, user)
-        check(record_access("task", role, True, True))
+        check(
+            record_access("task", role, True, True, member_categories(db, family, user))
+        )
         check(valid_date(payload.day), "Choose a valid day.", 422)
         check(
             not db.execute(
@@ -407,7 +430,11 @@ def new_record(payload: Record, req: Request):
     with session(req.app.state.db) as db:
         user, family, role = account(db, cookie(req))
         child_access(db, family, payload.childId, user)
-        check(record_access(payload.kind, role, True, True))
+        check(
+            record_access(
+                payload.kind, role, True, True, member_categories(db, family, user)
+            )
+        )
         at = payload.at or stamp()
         data = validate_record(payload.kind, payload.title, payload.data, at)
         check_link(db, payload.kind, payload.data)
@@ -435,7 +462,14 @@ def editable(db, cookie_value, id, expected):
         (id, family),
     ).fetchone()
     check(
-        row and record_access(row["kind"], role, row["user"] == user, True),
+        row
+        and record_access(
+            row["kind"],
+            role,
+            row["user"] == user,
+            True,
+            member_categories(db, family, user),
+        ),
         "Record unavailable.",
         404,
     )
@@ -495,6 +529,23 @@ def subscription(payload: Subscription, req: Request):
         return state(db, cookie(req))
 
 
+def checked_categories(categories, role):
+    if categories is None:
+        return None
+    check(
+        role in {"caregiver", "viewer"},
+        "Parent access covers all care categories.",
+        422,
+    )
+    check(
+        len(set(categories)) == len(categories)
+        and set(categories) <= CARE_CATEGORIES.keys(),
+        "Choose valid, distinct care categories.",
+        422,
+    )
+    return json.dumps(sorted(categories))
+
+
 @router.post("/invite")
 def invite(payload: Invite, req: Request):
     code = secrets.token_urlsafe(18)
@@ -519,7 +570,8 @@ def invite(payload: Invite, req: Request):
                 422,
             )
         db.execute(
-            "INSERT INTO invitations VALUES(?,?,?,?,?,?)",
+            """INSERT INTO invitations(digest,family,role,expires,valid_until,scope,categories)
+               VALUES(?,?,?,?,?,?,?)""",
             (
                 digest(code),
                 family,
@@ -527,6 +579,7 @@ def invite(payload: Invite, req: Request):
                 payload.expires or None,
                 instant() + 86400,
                 payload.childId,
+                checked_categories(payload.categories, payload.role),
             ),
         )
         audit(db, user, "invite.created")
@@ -554,11 +607,44 @@ def join(payload: Join, req: Request):
         )
         db.execute("DELETE FROM invitations WHERE digest=?", (code,))
         db.execute(
-            "INSERT OR REPLACE INTO members VALUES(?,?,?,?,?)",
-            (row["family"], user, row["role"], row["expires"], row["scope"]),
+            """INSERT INTO members(family,user,role,expires,scope,categories) VALUES(?,?,?,?,?,?)
+               ON CONFLICT(family,user) DO UPDATE SET role=excluded.role,expires=excluded.expires,
+               scope=excluded.scope,categories=excluded.categories""",
+            (
+                row["family"],
+                user,
+                row["role"],
+                row["expires"],
+                row["scope"],
+                row["categories"],
+            ),
         )
         db.execute("UPDATE users SET active_family=? WHERE id=?", (row["family"], user))
         audit(db, user, "invite.accepted")
+        return state(db, cookie(req))
+
+
+@router.patch("/members/{id}/access")
+def change_access(id: str, payload: AccessPatch, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role == "owner" and user != id)
+        row = db.execute(
+            """SELECT * FROM members WHERE family=? AND user=? AND role IN ('caregiver','viewer')
+               AND (expires IS NULL OR expires>=?)""",
+            (family, id, stamp()[:10]),
+        ).fetchone()
+        check(row, "Member unavailable.", 404)
+        check(
+            payload.revision == grant_revision(row),
+            "This person's access has changed. Reopen their sharing settings.",
+            409,
+        )
+        db.execute(
+            "UPDATE members SET categories=? WHERE family=? AND user=?",
+            (checked_categories(payload.categories, row["role"]), family, id),
+        )
+        audit(db, user, "member.access.updated")
         return state(db, cookie(req))
 
 

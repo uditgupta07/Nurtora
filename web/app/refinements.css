@@ -1351,3 +1351,69 @@ button.link,
 .profilePortrait {
   display: inline-flex;
 }
+.sharingNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--mint);
+  color: var(--deep);
+  font-size: 0.85rem;
+}
+.categoryFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.categoryFields legend {
+  font-weight: 750;
+  padding: 0 5px;
+}
+.categoryOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 650;
+}
+.categoryOption input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+.sharingForm > .btn:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 6px 0 6px var(--paper);
+}
+@media (min-width: 560px) {
+  .categoryFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .categoryFields > small {
+    grid-column: 1 / -1;
+  }
+}
+.memberActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.memberCategories {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.homeGrid:has(> .asideCards:only-child),
+.bottomGrid:has(> .panel:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}

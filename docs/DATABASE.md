@@ -23,6 +23,7 @@ The application creates missing directories, turns on write-ahead logging, enabl
 | external_identities, signin_nonces | Unique Google identity by subject, with user deletion cascade. Expiring single-use nonce and browser binding are stored as digests. |
 | active_sleep | Child primary key prevents duplicate timers across caregivers. Start time and author remain visible to authorised readers until the timer is finished or discarded. |
 | members.scope and invitations.scope | Optional child foreign key. Null gives access to all current and future children in the family. Removing the child deletes any scoped grants and outstanding invitations. Parent grants must cover the family. |
+| members.categories and invitations.categories | Migration 010 adds optional JSON care-category lists. Null preserves legacy shared access. An empty array grants profile and allowed safety information only. Categories are combined with role, child scope and expiry on every read and write. |
 
 The timeline unifies feeding, sleep, diaper, growth, vaccination, symptom, appointment, activity, learning, reminders, tasks, grocery inventory, planning, expenses, journaling and other records. The user controls their own memory via private memory entries. Reports are computed from accessible records. Recipes, ingredient lists, activities, lessons, advice, synthetic expert directory and Nora references remain versioned in source files. The database stores selections by ID, adds recipe versions for new links and retains the submitted snapshots and decision history. No synthetic external service results are written as live professional or payment records.
 
@@ -32,18 +33,21 @@ The application uses opaque random IDs, parameterized SQL, date checks and per-r
 
 | Capability | Owner | Parent | Caregiver | Viewer |
 | --- | --- | --- | --- | --- |
-| Invite, revoke, change plan, remove child | Yes | No | No | No |
+| Invite, edit shared categories, revoke, change plan, remove child | Yes | No | No | No |
 | Create and update children | Yes | Yes | No | No |
 | List, save, download, export and delete health document copies | Yes | Yes | No | No |
 | See full profile, growth, health observations, vaccine, booking, expense, milestone and journal | Yes | Yes | No | No |
-| Read ordinary shared records and allergy information | Yes | Yes | Yes | Yes |
+| Read ordinary shared records | Yes | Yes | Shared categories | Shared categories |
+| Read profile basics, allergy and dietary information | Yes | Yes | Yes | Yes |
 | See emergency contact | Yes | Yes | Only if parents enabled sharing | No |
-| Start or stop sleep timer | Yes | Yes | Yes | No |
-| Write ordinary shared records | Yes | Yes | Own plus tasks, checklists, reminders and grocery records | No |
+| Start or stop sleep timer | Yes | Yes | If sleep is shared | No |
+| Write ordinary shared records | Yes | Yes | Own plus tasks, checklists, reminders and grocery records within shared categories | No |
 | Private chats, memory, wellbeing | Own only | Own only | Own only | Own only |
 | Export | Visible snapshot | Visible snapshot | Visible snapshot | Visible snapshot |
 
-Revocation is checked on the next server request. A previously downloaded export cannot be recalled. Put sensitive observations in restricted categories. A free-text shared note or appointment is visible to everyone in the family. Deleting an account removes the owned family and private memories, check-ins and chats across families. Ordinary contributions to other families may remain with a null author.
+Revocation and category changes are checked on the next server request. A previously downloaded export or already read personal chat cannot be recalled. Put sensitive observations in parent-only records. A free-text shared note or appointment is visible to members granted its category and child. Deleting an account removes the owned family and private memories, check-ins and chats across families. Ordinary contributions to other families may remain with a null author.
+
+The five categories group existing record kinds. Feeding includes meals, plans, pantry, groceries and foods tried. Sleep includes sleep entries and active timers. Daily care includes diapers, mood and notes. Activities includes play, lessons and saved tips. Schedule includes routines, reminders, appointments, checklists and announcements. Parent-only health, expense and milestone records and user-owned private records retain their own rules. Optional sleep, interests and foods-enjoyed profile fields follow their related categories. Basic identity, dietary preferences, restrictions, allergy information and explicitly shared emergency contact follow the profile rules.
 
 ## Local operations
 

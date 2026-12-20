@@ -5,6 +5,7 @@
 | Next.js static export and FastAPI/SQLite | Available development tools and a portable responsive MVP. Keep API and frontend same origin. |
 | Loopback-only synthetic demo | Allows meaningful testing without collecting real child information or requiring provider credentials. |
 | Child-scoped timeline and active family membership | Reuse one model with consistent role, expiry and child checks. Sensitive records remain parent-only or personal. |
+| Shared care category grants and revision checks | Owner-selected categories combine with existing roles and child scope. Legacy grants retain all shared categories. Child and grant snapshot revisions detect conflicting edits within a transaction. |
 | Versioned recipe approval and withdrawal | The exact catalogue edition determines availability. Require explicit publication and preserve fictional demo boundaries. |
 | Local Nora with constrained optional remote play | Provide source-linked responses and deterministic safety boundaries. Medical questions remain local. |
 | Dedicated encrypted health copies | Keep document metadata and bytes outside ordinary state, AI and general exports. Preserve the separate key and flatten uploaded synthetic copies. |

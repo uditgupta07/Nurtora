@@ -39,6 +39,12 @@ import {
 } from "./ui";
 import { Join } from "./account";
 import {
+  careCategories,
+  selectedCategories,
+  categoryPayload,
+  sharingLabel,
+} from "./permissions.mjs";
+import {
   dateLabel,
   clock,
   ageLabel,
@@ -64,12 +70,14 @@ function Pills({ items, onClick, value }) {
 function Actions({ ctx, items, at, children }) {
   return (
     <div className="pills noPrint">
-      {items.map((k) => (
-        <button key={k} onClick={() => ctx.log(k, null, at)}>
-          <Plus size={15} />
-          {kinds[k]}
-        </button>
-      ))}
+      {items
+        .filter((k) => ctx.canWrite(k))
+        .map((k) => (
+          <button key={k} onClick={() => ctx.log(k, null, at)}>
+            <Plus size={15} />
+            {kinds[k]}
+          </button>
+        ))}
       {children}
     </div>
   );
@@ -91,7 +99,9 @@ function Why() {
   );
 }
 export function Timeline(ctx) {
-  const [kind, set] = useState(ctx.focus || "all"),
+  const [kind, set] = useState(
+      ctx.focus && ctx.canRead(ctx.focus) ? ctx.focus : "all",
+    ),
     [q, query] = useState(""),
     [max, more] = useState(20),
     [day, date] = useState("");
@@ -107,7 +117,7 @@ export function Timeline(ctx) {
   return (
     <>
       <Head title="Care history" sub={"Care logged for " + ctx.child.name}>
-        {kind !== "all" && !ctx.viewer && (
+        {kind !== "all" && ctx.canWrite(kind) && (
           <Add onClick={() => ctx.log(kind)}>
             Add {kinds[kind].toLowerCase()}
           </Add>
@@ -138,17 +148,7 @@ export function Timeline(ctx) {
               {Object.entries(kinds)
                 .filter(
                   ([k]) =>
-                    !["memory", "wellbeing"].includes(k) &&
-                    (ctx.parent ||
-                      ![
-                        "vaccine",
-                        "observation",
-                        "growth",
-                        "expense",
-                        "journal",
-                        "milestone",
-                        "booking",
-                      ].includes(k)),
+                    !["memory", "wellbeing"].includes(k) && ctx.canRead(k),
                 )
                 .map(([k, label]) => (
                   <option key={k} value={k}>
@@ -253,6 +253,13 @@ function exportCalendar(items) {
 export function Calendar(ctx) {
   const [day, set] = useState(ctx.today),
     [copying, copy] = useState(false);
+  if (!ctx.canRead("task"))
+    return (
+      <>
+        <Head title="Family calendar" sub="Shared care" />
+        <Empty>Your family hasn’t shared the schedule category with you.</Empty>
+      </>
+    );
   const week = Array.from({ length: 7 }, (_, i) => move(day, i - 3));
   const all = ctx.records.filter((r) => upcoming.includes(r.kind)).reverse(),
     items = all.filter((r) => r.at.startsWith(day));
@@ -412,7 +419,9 @@ export function Notifications(ctx) {
         title="Notifications"
         sub="Reminders appear here when you open Nurtora. They won’t alert your phone."
       >
-        {!ctx.viewer && <Add onClick={() => ctx.log("reminder")}>Reminder</Add>}
+        {ctx.canWrite("reminder") && (
+          <Add onClick={() => ctx.log("reminder")}>Reminder</Add>
+        )}
       </Head>
       <section className="panel">
         <h2>Reminders & visits</h2>
@@ -420,14 +429,18 @@ export function Notifications(ctx) {
           ctx={ctx}
           items={reminders}
           empty={
-            <div className="emptyArt">
-              <img src="/birds.webp" alt="" width="118" />
-              <h3>You’re all caught up</h3>
-              <p>
-                Future reminders and visits for {ctx.child.name} will appear
-                here.
-              </p>
-            </div>
+            !ctx.canRead("reminder") ? (
+              "Your family hasn’t shared reminders with you."
+            ) : (
+              <div className="emptyArt">
+                <img src="/birds.webp" alt="" width="118" />
+                <h3>You’re all caught up</h3>
+                <p>
+                  Future reminders and visits for {ctx.child.name} will appear
+                  here.
+                </p>
+              </div>
+            )
           }
         />
         <LinkRow
@@ -440,19 +453,31 @@ export function Notifications(ctx) {
   );
 }
 export function Reports(ctx) {
-  const [key, choose] = useState("sleep"),
+  const [metric, choose] = useState("sleep"),
     [end, setEnd] = useState(ctx.today),
     [span, setSpan] = useState(7),
     [selected, set] = useState(null);
-  const labels = {
-    sleep: "Sleep",
-    feed: "Feeds",
-    diaper: "Diapers",
-    activity: "Activities",
-    lesson: "Lessons",
-    food: "Foods tried",
-    ...(ctx.parent ? { growth: "Growth logs", expense: "Expenses" } : {}),
-  };
+  const labels = Object.fromEntries(
+    Object.entries({
+      sleep: "Sleep",
+      feed: "Feeds",
+      diaper: "Diapers",
+      activity: "Activities",
+      lesson: "Lessons",
+      food: "Foods tried",
+      ...(ctx.parent ? { growth: "Growth logs", expense: "Expenses" } : {}),
+    }).filter(([kind]) => ctx.canRead(kind)),
+  );
+  const key = Object.hasOwn(labels, metric) ? metric : Object.keys(labels)[0];
+  if (!key)
+    return (
+      <>
+        <Head title="Care reports" sub="Shared care" />
+        <Empty>
+          Your family hasn’t shared any care categories with report totals.
+        </Empty>
+      </>
+    );
   const range = (offset) =>
       Array.from({ length: span }, (_, i) => move(end, 1 + i - span + offset)),
     days = range(0),
@@ -801,7 +826,7 @@ export function Health(ctx) {
                 Confirm dates with your clinician. Your family can see reminders
                 in Nurtora. They won’t alert your phone.
               </p>
-              {!ctx.viewer && (
+              {ctx.canWrite("reminder") && (
                 <div className="checkupList">
                   {["Vaccination visit", "Dental check", "Vision check"].map(
                     (t) => (
@@ -859,9 +884,43 @@ export function Health(ctx) {
   );
 }
 
+function CategoryFields({ categories, setCategories }) {
+  return (
+    <fieldset className="categoryFields">
+      <legend>Shared care categories</legend>
+      <small>
+        Profile basics, dietary restrictions, allergy information and
+        family-shared emergency details are handled separately.
+      </small>
+      {Object.entries(careCategories).map(([id, info]) => (
+        <label className="categoryOption" key={id}>
+          <input
+            type="checkbox"
+            checked={categories.includes(id)}
+            onChange={(e) =>
+              setCategories(
+                e.target.checked
+                  ? [...categories, id]
+                  : categories.filter((key) => key !== id),
+              )
+            }
+          />
+          {info.label}
+        </label>
+      ))}
+      {!categories.length && (
+        <small>
+          Only profile and allowed safety information will be shared.
+        </small>
+      )}
+    </fieldset>
+  );
+}
 function Invite({ ctx, onClose }) {
   const [code, set] = useState(""),
-    [role, choose] = useState("caregiver");
+    [role, choose] = useState("caregiver"),
+    [categories, setCategories] = useState(() => selectedCategories(null)),
+    [busy, setBusy] = useState(false);
   return (
     <Modal title="Invite to your family" onClose={onClose}>
       {code ? (
@@ -888,15 +947,20 @@ function Invite({ ctx, onClose }) {
         </div>
       ) : (
         <form
-          className="stack"
+          className="stack sharingForm"
           onSubmit={async (e) => {
             e.preventDefault();
+            const scope = e.currentTarget.elements.scope?.value || null;
             let expires = e.currentTarget.expires.value;
+            setBusy(true);
             let r = await ctx.mutate("invite", {
               role,
-              childId: e.currentTarget.elements.scope?.value || null,
+              childId: scope,
               expires: expires || null,
+              categories:
+                role === "parent" ? null : categoryPayload(categories),
             });
+            setBusy(false);
             if (r) set(r.inviteCode);
           }}
         >
@@ -909,8 +973,9 @@ function Invite({ ctx, onClose }) {
           <p>
             {
               {
-                caregiver: "Can see shared care, add logs and update routines.",
-                viewer: "Read-only access to shared care.",
+                caregiver:
+                  "Can view and contribute to selected care categories.",
+                viewer: "Can view selected care categories.",
                 parent:
                   "Can edit profiles, see health details and manage care.",
               }[role]
@@ -931,20 +996,66 @@ function Invite({ ctx, onClose }) {
               </select>
             </label>
           )}
+          {role !== "parent" && (
+            <CategoryFields
+              categories={categories}
+              setCategories={setCategories}
+            />
+          )}
           <Field
             name="expires"
             min={ctx.today}
             type="date"
             label="Access ends (optional)"
           />
-          <button className="btn">Generate invite code</button>
+          <button className="btn" disabled={busy}>
+            {busy ? "Generating…" : "Generate invite code"}
+          </button>
         </form>
       )}
     </Modal>
   );
 }
+
+function EditAccess({ ctx, member, onClose }) {
+  const [categories, setCategories] = useState(() =>
+    selectedCategories(member.categories),
+  );
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    const result = await ctx.mutate(
+      "members/" + member.id + "/access",
+      { categories: categoryPayload(categories), revision: member.revision },
+      "PATCH",
+    );
+    setBusy(false);
+    if (result) {
+      ctx.toast("Sharing permissions updated");
+      onClose();
+    }
+  }
+  return (
+    <Modal title={"Sharing with " + member.name} onClose={onClose}>
+      <form className="stack sharingForm" onSubmit={submit}>
+        <p>
+          {member.role === "viewer"
+            ? "Can view selected records."
+            : "Can view and contribute to selected care categories."}{" "}
+          Child access and expiry stay the same.
+        </p>
+        <CategoryFields categories={categories} setCategories={setCategories} />
+        <button className="btn" disabled={busy}>
+          {busy ? "Saving…" : "Save access"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
 export function Family(ctx) {
   const [action, set] = useState(""),
+    [editingMember, editMember] = useState(null),
     {
       state: { family, user },
       go,
@@ -1014,17 +1125,34 @@ export function Family(ctx) {
                       : " · All children"}
                     {m.expires ? " · through " + m.expires : ""}
                   </p>
+                  {["caregiver", "viewer"].includes(m.role) &&
+                    (owner || m.id === user.id) && (
+                      <small className="memberCategories">
+                        {sharingLabel(m.categories)}
+                      </small>
+                    )}
                 </div>
                 {owner && m.id !== user.id && (
-                  <button
-                    className="link danger"
-                    onClick={() => {
-                      if (confirm("Revoke access now?"))
-                        ctx.mutate("members/" + m.id, {}, "DELETE");
-                    }}
-                  >
-                    Revoke
-                  </button>
+                  <div className="memberActions">
+                    {["caregiver", "viewer"].includes(m.role) && (
+                      <button
+                        className="link"
+                        aria-label={"Edit access for " + m.name}
+                        onClick={() => editMember(m)}
+                      >
+                        Edit access
+                      </button>
+                    )}
+                    <button
+                      className="link danger"
+                      onClick={() => {
+                        if (confirm("Revoke access now?"))
+                          ctx.mutate("members/" + m.id, {}, "DELETE");
+                      }}
+                    >
+                      Revoke
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -1048,21 +1176,23 @@ export function Family(ctx) {
               </button>
             )}
           </section>
-          <section className="panel">
-            <div className="between">
-              <h2>Announcements</h2>
-              {!viewer && (
-                <button className="link" onClick={() => log("announcement")}>
-                  Add post
-                </button>
-              )}
-            </div>
-            <List
-              ctx={ctx}
-              empty="Messages for everyone who shares care will appear here."
-              items={records.filter((r) => r.kind === "announcement")}
-            />
-          </section>
+          {ctx.canRead("announcement") && (
+            <section className="panel">
+              <div className="between">
+                <h2>Announcements</h2>
+                {ctx.canWrite("announcement") && (
+                  <button className="link" onClick={() => log("announcement")}>
+                    Add post
+                  </button>
+                )}
+              </div>
+              <List
+                ctx={ctx}
+                empty="Messages for everyone who shares care will appear here."
+                items={records.filter((r) => r.kind === "announcement")}
+              />
+            </section>
+          )}
           <section className="panel">
             {[
               ["Wellbeing", Flower2],
@@ -1087,8 +1217,14 @@ export function Family(ctx) {
             </div>
             {ctx.timer && <ActiveSleep ctx={ctx} />}
             <p>
-              {child.name} · {tot.feed} feeds, {duration(tot.sleep)} of sleep
-              and {tot.diaper} diaper changes logged.
+              {child.name} ·{" "}
+              {[
+                ctx.canRead("feed") && tot.feed + " feeds",
+                ctx.canRead("sleep") && duration(tot.sleep) + " of sleep",
+                ctx.canRead("diaper") && tot.diaper + " diaper changes",
+              ]
+                .filter(Boolean)
+                .join(" · ") || "No daily care categories shared"}
             </p>
             {["feed", "sleep", "diaper", "note"].map(
               (k) =>
@@ -1105,13 +1241,17 @@ export function Family(ctx) {
                   </div>
                 ),
             )}
-            <h3>Next on the plan</h3>
-            <List
-              ctx={ctx}
-              items={tasks}
-              dated={false}
-              empty="No outstanding tasks for today."
-            />
+            {ctx.canRead("task") && (
+              <>
+                <h3>Next on the plan</h3>
+                <List
+                  ctx={ctx}
+                  items={tasks}
+                  dated={false}
+                  empty="No outstanding tasks for today."
+                />
+              </>
+            )}
             <LinkRow
               title="Family calendar"
               icon={CalendarDays}
@@ -1142,6 +1282,13 @@ export function Family(ctx) {
         </div>
       </div>
       {action === "invite" && <Invite ctx={ctx} onClose={() => set("")} />}
+      {editingMember && (
+        <EditAccess
+          ctx={ctx}
+          member={editingMember}
+          onClose={() => editMember(null)}
+        />
+      )}
     </>
   );
 }
@@ -1188,7 +1335,7 @@ export function Wellbeing(ctx) {
           >
             Another reflection
           </button>
-          {!ctx.viewer && (
+          {ctx.canWrite("task") && (
             <button
               className="btn secondary"
               onClick={() =>

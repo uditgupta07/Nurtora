@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Unreleased
+
+- Added category-level access controls for caregiver and viewer invitations, with live permission changes for accepted members and enforcement across records, exports, routines, sleep timers and assistant context.
+- Added profile revision checks and permission-aware care reports, shared access notices and invitation controls.
+
 ## 0.1.1 — 2026-12-21
 
 - Removed the unused direct `sharp` development dependency in the vulnerable 0.34 series. Next.js retains its patched 0.35.6 dependency. The revised npm lockfile passed the registry audit with zero vulnerabilities.

@@ -46,7 +46,7 @@ Every path below starts with `/api`. Fields followed by a question mark are opti
 | GET /export | Download active snapshot plus the user's consent history. Export other accessible family contexts separately before switching. |
 | PATCH /user | name?, preferences? (merge). Memory and remote opt-in changes are recorded. |
 | POST /children | name, dob, profile?. Known allergies are a list of strings in profile.allergies. |
-| PATCH or DELETE /children/{id} | Partial update including profile merge, or owner-only cascade deletion. |
+| PATCH or DELETE /children/{id} | Partial update including profile merge, or owner-only cascade deletion. Parent state includes a child revision. Send it as PATCH `revision` or DELETE query `revision`. Stale edits and deletes return 409. Older clients can omit it. |
 | GET /children/{id}/documents | Owner and parent only. Returns items with id, title, category, date, format and size. Includes used and capacity in bytes plus a file count limit. Excluded from state and the general JSON export. |
 | POST /children/{id}/documents | title (1–100 characters), category (Visit note, Vaccination card, Test result, Prescription or Other), date (1900-01-01 through today) and content (base64 without a data URL prefix). Returns the updated folder. Duplicate source within this child returns 409. See [limits](HEALTH.md). |
 | GET /children/{id}/documents/{ident} | Download a verified converted copy as a JPEG or PDF attachment. |
@@ -54,9 +54,10 @@ Every path below starts with `/api`. Fields followed by a question mark are opti
 | DELETE /children/{id}/documents/{ident} | Permanently remove a stored copy from the active database. Returns the updated folder. |
 | POST /records | childId, kind, title, at?, data?. Defaults to the current minute in India. A growth entry requires at least one of data.kg, data.cm or data.headCm and cannot be future dated. A manual check-up uses kind reminder and data.careType set to checkup. For plan, favorite and recipe-linked feeds, data.recipe and data.recipeVersion must match the current catalogue. Stale links return 409. |
 | PATCH or DELETE /records/{id} | title?, at?, data?. Data merges by field. Send null to remove a data field. Child and type are immutable. Provide the snapshot revision in the PATCH body or the DELETE revision query parameter. A stale version returns 409. Legacy requests without a revision still bypass the precondition. |
-| POST /invite | role of parent, caregiver or viewer and optional expires date, inclusive. Caregiver and viewer can specify childId to limit access to one profile. Omission grants family-wide access. Returns state plus inviteCode. A code is single-use within 24 hours. |
+| POST /invite | role of parent, caregiver or viewer and optional expires date, inclusive. Caregiver and viewer can specify childId and categories. A null childId grants family-wide access. Null categories preserve all shared categories, while an empty list shares only profile and allowed safety information. Valid keys are feeding, sleep, daily, activities and schedule. Returns state plus inviteCode. A code is single-use within 24 hours. |
 | POST /join | code. Activates the invited family for this account. |
 | POST /leave | Leaves a shared workspace and returns to the owned family. |
+| PATCH /members/{id}/access | Owner updates a caregiver or viewer's categories with categories (list or null) and the member revision from state. Child scope, role and expiry remain as granted. A stale revision returns 409. |
 | DELETE /members/{id} | Owner revokes an accepted invitation. Next read or write checks current membership. |
 | POST /subscription | plan of Free, Premium or Family. Optional cycle monthly or annual, coupon GROW20, trial boolean. One simulated 14-day trial per family. Free cancels. No transactions or paid access enforcement. |
 | POST /nora | childId, question (1–4000 characters), mode? chat or myth, style?, language?, allowRemote?. Returns state with a private answer. |

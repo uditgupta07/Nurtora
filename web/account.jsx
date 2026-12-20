@@ -331,7 +331,7 @@ export function Profile({ ctx, person, onDone }) {
       .filter(Boolean);
     const r = await ctx.mutate(
       "children" + (person ? "/" + person.id : ""),
-      { name, dob, profile },
+      { name, dob, profile, ...(person ? { revision: person.revision } : {}) },
       person ? "PATCH" : "POST",
     );
     set(false);
@@ -418,7 +418,11 @@ export function Profile({ ctx, person, onDone }) {
               confirm(
                 "Delete this child and all associated records permanently?",
               ) &&
-              (await ctx.mutate("children/" + person.id, {}, "DELETE"))
+              (await ctx.mutate(
+                "children/" + person.id + "?revision=" + person.revision,
+                {},
+                "DELETE",
+              ))
             )
               onDone();
           }}

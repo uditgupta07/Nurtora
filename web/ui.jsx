@@ -259,7 +259,7 @@ export function List({ items, ctx, empty = "No entries yet.", dated = true }) {
 export function Done({ r, ctx }) {
   return (
     <button
-      disabled={ctx.viewer}
+      disabled={!ctx.canWrite(r.kind, r)}
       aria-label={(r.data.done ? "Reopen " : "Complete ") + r.title}
       aria-pressed={!!r.data.done}
       className="done"
@@ -286,15 +286,7 @@ export function Entry({ ctx, entry, onClose }) {
     choices = types[kind],
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
-  const readOnly =
-    !["memory", "wellbeing"].includes(kind) &&
-    (ctx.viewer ||
-      (!ctx.parent &&
-        (kind === "growth" ||
-          kind === "observation" ||
-          kind === "expense" ||
-          kind === "vaccine" ||
-          (r && !r.mine && !["task", "reminder"].includes(kind)))));
+  const readOnly = !ctx.canWrite(kind, r);
   const [invalidMeasurement, warn] = useState(false);
   async function submit(e) {
     e.preventDefault();

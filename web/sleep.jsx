@@ -46,7 +46,7 @@ export function ActiveSleep({ ctx, onClose }) {
           </small>
         </div>
       </div>
-      {!ctx.viewer && (
+      {ctx.canWrite("sleep") && (
         <div className="row">
           <button
             type="button"
@@ -92,7 +92,7 @@ export function StartSleep({ ctx, onClose }) {
         <img src="/moon.webp" alt="" width="78" />
         <p>
           Time for {ctx.child.name} to rest? Everyone who shares care can see
-          the timer.
+          the timer if their sleep access is enabled.
         </p>
       </div>
       <button

@@ -17,7 +17,7 @@ The first visit sets up an isolated fictional family. Return in the same browser
 3. In Nutrition, swap lunch, then return Home. Edit the child's allergies from the avatar to see linked suggestions update. Try a pantry search with rice and moong dal.
 4. In Development, open an activity, log playtime and inspect the report. In Calendar, copy the routine to an empty date or download upcoming plans.
 5. Ask Nora “What can we play today?” Then check the claim “Honey is safe for babies” in Myth checker. Look at the linked evidence and family explanation before choosing to share.
-6. Invite a caregiver from Family. By default the page shares only the selected child. You can explicitly choose all current and future children. Use another browser profile with a separate test account to redeem the code. Record a handover, then revoke access from the owner account.
+6. Invite a caregiver from Family. By default the page shares only the selected child. Choose the care categories to share or select all current and future children. Use another browser profile with a separate test account to redeem the code. Find **Edit access** beside an accepted caregiver or viewer to change categories, then revoke access from the owner account.
 7. Open Health, enter a measurement and inspect the chart. Save a fictional sample in **Documents**. Try Print / PDF for a visit summary, then download the separate document folder. See the [Health walkthrough and key recovery notes](docs/HEALTH.md).
 8. Open Settings to change accessibility preferences, export a JSON copy or delete the account. On a phone the top-left menu holds secondary pages. The five main tabs stay at the bottom.
 

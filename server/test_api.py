@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from .app import create_app
 from .cleanup import cleanup
-from .storage import digest, session, uid
+from .storage import CARE_CATEGORIES, KINDS, PARENT_ONLY, PRIVATE, digest, session, uid
 
 
 class TestWorkspace(unittest.TestCase):
@@ -45,6 +45,225 @@ class TestWorkspace(unittest.TestCase):
 
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
+
+    def test_category_grants_cover_shared_records_and_timer(self):
+        from .storage import stamp
+
+        self.assertEqual(
+            KINDS - PRIVATE - PARENT_ONLY, set().union(*CARE_CATEGORIES.values())
+        )
+        base = self.demo()
+        child = base["children"][0]["id"]
+        member = self.client()
+        person = self.demo(member)["user"]["id"]
+        records = base["records"]
+        sleep = next(r for r in records if r["kind"] == "sleep")
+        task = next(r for r in records if r["kind"] == "task")
+        timer = self.ok(
+            self.c.post(
+                "/api/sleep/start",
+                json={"childId": child, "label": "Nap", "at": stamp()},
+            )
+        )["timers"][0]
+        for bad in (["unknown"], ["feeding", "feeding"]):
+            self.assertEqual(
+                422,
+                self.c.post(
+                    "/api/invite", json={"role": "caregiver", "categories": bad}
+                ).status_code,
+            )
+        self.assertEqual(
+            422,
+            self.c.post(
+                "/api/invite", json={"role": "parent", "categories": ["feeding"]}
+            ).status_code,
+        )
+        code = self.ok(
+            self.c.post(
+                "/api/invite",
+                json={"role": "caregiver", "childId": child, "categories": ["feeding"]},
+            )
+        )["inviteCode"]
+        shared = self.ok(member.post("/api/join", json={"code": code}))
+        self.assertEqual(["feeding"], shared["family"]["categories"])
+        self.assertTrue(shared["records"])
+        self.assertTrue(
+            all(r["kind"] in CARE_CATEGORIES["feeding"] for r in shared["records"])
+        )
+        self.assertEqual([], shared["timers"])
+        self.assertNotIn(sleep["id"], member.get("/api/export").text)
+        self.assertNotIn(task["id"], member.get("/api/export").text)
+        self.assertEqual(
+            404,
+            member.patch(
+                "/api/records/" + task["id"], json={"title": "Blocked"}
+            ).status_code,
+        )
+        self.assertEqual(404, member.delete("/api/records/" + sleep["id"]).status_code)
+        self.assertEqual(
+            403,
+            member.post(
+                "/api/sleep/finish",
+                json={"childId": child, "timerId": timer["id"], "discard": True},
+            ).status_code,
+        )
+        self.assertEqual(
+            403,
+            member.post(
+                "/api/routines",
+                json={
+                    "childId": child,
+                    "day": stamp()[:10],
+                    "items": [{"title": "Blocked", "time": "09:00"}],
+                },
+            ).status_code,
+        )
+        self.assertEqual(
+            403,
+            member.post(
+                "/api/records",
+                json={"childId": child, "kind": "note", "title": "Blocked"},
+            ).status_code,
+        )
+        visible = self.ok(
+            member.post(
+                "/api/records",
+                json={"childId": child, "kind": "feed", "title": "Sample feeding"},
+            )
+        )
+        saved = next(r for r in visible["records"] if r["title"] == "Sample feeding")
+        self.ok(
+            member.post(
+                "/api/records",
+                json={
+                    "childId": child,
+                    "kind": "wellbeing",
+                    "title": "Private check-in",
+                },
+            )
+        )
+        self.assertNotIn("Private check-in", self.c.get("/api/state").text)
+        owner_state = self.ok(self.c.get("/api/state"))
+        grant = next(m for m in owner_state["family"]["members"] if m["id"] == person)
+        route = "/api/members/" + person + "/access"
+        self.assertEqual(
+            403,
+            member.patch(
+                route, json={"categories": None, "revision": grant["revision"]}
+            ).status_code,
+        )
+        updated = self.ok(
+            self.c.patch(
+                route, json={"categories": ["sleep"], "revision": grant["revision"]}
+            )
+        )
+        self.assertEqual(
+            409,
+            self.c.patch(
+                route, json={"categories": None, "revision": grant["revision"]}
+            ).status_code,
+        )
+        fresh = self.ok(member.get("/api/state"))
+        self.assertEqual(["sleep"], fresh["family"]["categories"])
+        self.assertEqual(timer["id"], fresh["timers"][0]["id"])
+        self.assertEqual(404, member.delete("/api/records/" + saved["id"]).status_code)
+        self.ok(
+            member.post(
+                "/api/sleep/finish",
+                json={"childId": child, "timerId": timer["id"], "discard": True},
+            )
+        )
+        grant = next(m for m in updated["family"]["members"] if m["id"] == person)
+        self.ok(
+            self.c.patch(route, json={"categories": [], "revision": grant["revision"]})
+        )
+        private_only = self.ok(member.get("/api/state"))
+        self.assertEqual(["wellbeing"], [r["kind"] for r in private_only["records"]])
+        self.assertEqual(child, private_only["children"][0]["id"])
+        self.assertIn("allergies", private_only["children"][0]["profile"])
+
+    def test_viewer_categories_and_child_profile_conflicts(self):
+        base = self.demo()
+        child = base["children"][0]
+        route = "/api/children/" + child["id"]
+        second = self.client()
+        self.demo(second)
+        invite = self.ok(self.c.post("/api/invite", json={"role": "parent"}))
+        shared = self.ok(second.post("/api/join", json={"code": invite["inviteCode"]}))
+        self.assertEqual(child["revision"], shared["children"][0]["revision"])
+        saved = self.ok(
+            second.patch(
+                route,
+                json={"revision": child["revision"], "profile": {"allergies": ["Egg"]}},
+            )
+        )["children"][0]
+        self.assertNotEqual(child["revision"], saved["revision"])
+        self.assertEqual(
+            409,
+            self.c.patch(
+                route,
+                json={"revision": child["revision"], "profile": {"allergies": []}},
+            ).status_code,
+        )
+        self.assertEqual(
+            409, self.c.delete(route + "?revision=" + child["revision"]).status_code
+        )
+        self.assertEqual(
+            ["Egg"],
+            self.ok(self.c.get("/api/state"))["children"][0]["profile"]["allergies"],
+        )
+        self.ok(
+            self.c.patch(
+                route, json={"revision": saved["revision"], "name": "Mira sample"}
+            )
+        )
+        invite = self.ok(
+            self.c.post("/api/invite", json={"role": "viewer", "categories": ["sleep"]})
+        )
+        viewer = self.ok(second.post("/api/join", json={"code": invite["inviteCode"]}))
+        self.assertTrue(viewer["records"])
+        self.assertTrue(all(r["kind"] == "sleep" for r in viewer["records"]))
+        self.assertNotIn("revision", viewer["children"][0])
+        self.assertEqual(
+            403,
+            second.post(
+                "/api/records",
+                json={"childId": child["id"], "kind": "sleep", "title": "Sample"},
+            ).status_code,
+        )
+        self.assertEqual(403, second.patch(route, json={"name": "Blocked"}).status_code)
+
+    def test_nora_rechecks_category_changes_before_saving_response(self):
+        child = self.demo()["children"][0]["id"]
+        guest = self.client()
+        person = self.demo(guest)["user"]["id"]
+        invite = self.ok(
+            self.c.post(
+                "/api/invite", json={"role": "caregiver", "categories": ["feeding"]}
+            )
+        )
+        self.ok(guest.post("/api/join", json={"code": invite["inviteCode"]}))
+        grant = next(
+            m
+            for m in self.ok(self.c.get("/api/state"))["family"]["members"]
+            if m["id"] == person
+        )
+
+        def answer_then_restrict(*args, **kwargs):
+            self.ok(
+                self.c.patch(
+                    "/api/members/" + person + "/access",
+                    json={"categories": [], "revision": grant["revision"]},
+                )
+            )
+            return {"text": "Sample response based on earlier context"}
+
+        with patch("server.nora.answer", side_effect=answer_then_restrict):
+            reply = guest.post(
+                "/api/nora", json={"childId": child, "question": "What happened today?"}
+            )
+        self.assertEqual(409, reply.status_code)
+        self.assertEqual([], self.ok(guest.get("/api/state"))["messages"])
 
     def test_install_routine_is_atomic_and_family_scoped(self):
         user = self.demo()
