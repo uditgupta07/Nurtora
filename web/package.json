@@ -1,0 +1,22 @@
+{
+  "name": "nurtora",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack --hostname 127.0.0.1",
+    "build": "next build --webpack",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.94.0",
+    "@fontsource-variable/manrope": "^5.2.5",
+    "@fontsource-variable/fraunces": "^5.2.5"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.5",
+    "prettier": "^3.6.0"
+  }
+}

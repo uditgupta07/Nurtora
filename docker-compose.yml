@@ -1,0 +1,29 @@
+services:
+  nurtora:
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      NURTORA_DB: /data/nurtora.sqlite
+      NURTORA_MAIL: local
+      NORA_PROVIDER: local
+    volumes:
+      - local-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    stop_grace_period: 15s
+    logging:
+      driver: local
+      options:
+        max-size: 4m
+        max-file: "2"
+volumes:
+  local-data: {}

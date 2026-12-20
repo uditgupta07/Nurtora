@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Nurtora offline</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #faf9f5;
+      color: #214b3c;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 34rem;
+      padding: clamp(20px, 5vw, 42px);
+      margin: 4vh auto;
+    }
+    header {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      font:
+        bold 1.65rem Georgia,
+        serif;
+    }
+    h1,
+    h2 {
+      font:
+        500 2.2rem/1.16 Georgia,
+        serif;
+      letter-spacing: -0.03em;
+      margin-bottom: 0;
+    }
+    h2 {
+      font-size: 1.55rem;
+    }
+    a {
+      color: inherit;
+      font-weight: bold;
+      text-underline-offset: 3px;
+    }
+    a:focus-visible {
+      outline: 3px solid #bd6a2b;
+      outline-offset: 3px;
+    }
+    .retry {
+      display: block;
+      border-radius: 13px;
+      background: #24664e;
+      color: white;
+      padding: 12px 22px;
+      text-decoration: none;
+      text-align: center;
+    }
+    section {
+      background: #e4f1e7;
+      padding: 22px;
+      border-radius: 22px;
+      margin: 28px 0;
+    }
+    section img {
+      float: right;
+      margin-left: 7px;
+      width: 30%;
+    }
+    section h2 {
+      margin: 0;
+    }
+    section p {
+      margin-bottom: 0;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #12231e;
+        color: #ebf4ef;
+      }
+      section {
+        background: #27453a;
+      }
+    }
+  </style>
+  <main>
+    <header><img src="/mark.svg" width="35" alt="" /> Nurtora</header>
+    <h1>You’re offline</h1>
+    <p>
+      Your family’s records stay on the server. Reconnect or restart the local
+      server to log care.
+    </p>
+    <a class="retry" href="/">Try again</a>
+    <section>
+      <img src="/birds.webp" alt="" />
+      <h2>A screen-free idea</h2>
+      <p>
+        Sit together. Make a funny face, pause and wait for a response. Copy a
+        sound your little one makes. Stop when they turn away.
+      </p>
+    </section>
+    <p>
+      Emergency in India? Call <a href="tel:112">112</a>. Elsewhere, call your
+      local emergency number.
+    </p>
+  </main>
+</html>

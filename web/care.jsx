@@ -1,0 +1,1210 @@
+import { useState, useEffect } from "react";
+import { Documents, Growth, VisitSummary } from "./health";
+import {
+  Plus,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  FolderOpen,
+  HandHeart,
+  Stethoscope,
+  Flower2,
+  UsersRound,
+  Bell,
+  ShieldCheck,
+  AlarmClock,
+  Download,
+  MessageCircleHeart,
+  HandCoins,
+  Heart,
+  Check,
+  Copy,
+  NotebookPen,
+  CalendarPlus,
+  Settings,
+} from "lucide-react";
+import {
+  List,
+  Head,
+  Add,
+  Empty,
+  LinkRow,
+  Modal,
+  Field,
+  Pending,
+  Badge,
+  Avatar,
+  details,
+} from "./ui";
+import { Join } from "./account";
+import {
+  dateLabel,
+  clock,
+  ageLabel,
+  kinds,
+  summary,
+  upcoming,
+  move,
+  duration,
+  now,
+} from "./model.mjs";
+
+function Pills({ items, onClick, value }) {
+  return (
+    <div className="pills">
+      {Object.entries(items).map(([k, v]) => (
+        <button key={k} aria-pressed={k === value} onClick={() => onClick(k)}>
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Actions({ ctx, items, at, children }) {
+  return (
+    <div className="pills noPrint">
+      {items.map((k) => (
+        <button key={k} onClick={() => ctx.log(k, null, at)}>
+          <Plus size={15} />
+          {kinds[k]}
+        </button>
+      ))}
+      {children}
+    </div>
+  );
+}
+function Print() {
+  return (
+    <button className="btn secondary" onClick={() => window.print()}>
+      <Printer size={17} />
+      Print / PDF
+    </button>
+  );
+}
+function Why() {
+  return (
+    <small>
+      These summaries reflect entries you’ve saved. Missing days mean no
+      entries, and sleep is grouped by its start date.
+    </small>
+  );
+}
+export function Timeline(ctx) {
+  const [kind, set] = useState(ctx.focus || "all"),
+    [q, query] = useState(""),
+    [max, more] = useState(20),
+    [day, date] = useState("");
+  const items = ctx.records.filter(
+    (r) =>
+      Object.hasOwn(kinds, r.kind) &&
+      (kind === "all" || r.kind === kind) &&
+      r.at.startsWith(day) &&
+      (r.title + " " + r.author + " " + details(r))
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  );
+  return (
+    <>
+      <Head title="Care history" sub={"Care logged for " + ctx.child.name}>
+        {kind !== "all" && !ctx.viewer && (
+          <Add onClick={() => ctx.log(kind)}>
+            Add {kinds[kind].toLowerCase()}
+          </Add>
+        )}
+      </Head>
+      <section className="panel stack">
+        <div className="historyFilters">
+          <Field
+            label="Search entries"
+            type="search"
+            value={q}
+            placeholder="Notes, activities or caregiver"
+            onChange={(e) => {
+              query(e.target.value);
+              more(20);
+            }}
+          />
+          <label className="field">
+            Type of care
+            <select
+              value={kind}
+              onChange={(e) => {
+                set(e.target.value);
+                more(20);
+              }}
+            >
+              <option value="all">All entries</option>
+              {Object.entries(kinds)
+                .filter(
+                  ([k]) =>
+                    !["memory", "wellbeing"].includes(k) &&
+                    (ctx.parent ||
+                      ![
+                        "vaccine",
+                        "observation",
+                        "growth",
+                        "expense",
+                        "journal",
+                        "milestone",
+                        "booking",
+                      ].includes(k)),
+                )
+                .map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <Field
+            label="Filter by date"
+            type="date"
+            value={day}
+            onChange={(e) => {
+              date(e.target.value);
+              more(20);
+            }}
+          />
+        </div>
+        <div className="between resultsHead">
+          <strong role="status">
+            {items.length} {items.length === 1 ? "entry" : "entries"}
+          </strong>
+          {(q || day || kind !== "all") && (
+            <button
+              className="link"
+              onClick={() => {
+                query("");
+                set("all");
+                date("");
+                more(20);
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        {!items.length && (
+          <Empty>
+            {q || day || kind !== "all"
+              ? "No matches. Clear the filters or try a different date."
+              : ctx.viewer
+                ? "Your family’s entries will appear here."
+                : "Use Quick log on Home to save your first entry."}
+          </Empty>
+        )}
+        {Object.entries(
+          items.slice(0, max).reduce((groups, item) => {
+            (groups[item.at.slice(0, 10)] ??= []).push(item);
+            return groups;
+          }, {}),
+        ).map(([iso, rows]) => (
+          <section key={iso} className="historyDay">
+            <h2>
+              {iso === ctx.today
+                ? "Today"
+                : iso === move(ctx.today, -1)
+                  ? "Yesterday"
+                  : dateLabel(iso, true)}
+            </h2>
+            <List ctx={ctx} items={rows} dated={false} />
+          </section>
+        ))}
+        {items.length > max && (
+          <button className="btn secondary" onClick={() => more(max + 20)}>
+            Show more
+          </button>
+        )}
+      </section>
+    </>
+  );
+}
+function exportCalendar(items) {
+  let rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nurtora//Care//EN"];
+  for (let x of items) {
+    const t =
+      new Date(x.at + ":00+05:30")
+        .toISOString()
+        .replace(/[-:]/g, "")
+        .slice(0, 15) + "Z";
+    rows.push(
+      "BEGIN:VEVENT",
+      "UID:" + x.id + "@nurtora.local",
+      "DTSTAMP:" +
+        new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) +
+        "Z",
+      "DTSTART:" + t,
+      "DURATION:PT30M",
+      "SUMMARY:" + x.title.replace(/[\r\n,;\\]/g, " "),
+      "END:VEVENT",
+    );
+  }
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([[...rows, "END:VCALENDAR", ""].join("\r\n")], {
+      type: "text/calendar",
+    }),
+  );
+  a.download = "family.ics";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+export function Calendar(ctx) {
+  const [day, set] = useState(ctx.today),
+    [copying, copy] = useState(false);
+  const week = Array.from({ length: 7 }, (_, i) => move(day, i - 3));
+  const all = ctx.records.filter((r) => upcoming.includes(r.kind)).reverse(),
+    items = all.filter((r) => r.at.startsWith(day));
+  const next = all.filter((r) => !r.data.done && r.at >= now());
+  return (
+    <>
+      <Head
+        title="Family calendar"
+        sub="Shared care, reminders and appointments · India time"
+      >
+        {next.length > 0 && (
+          <button
+            className="btn secondary"
+            onClick={() => exportCalendar(next)}
+          >
+            <Download size={17} />
+            Export upcoming (.ics)
+          </button>
+        )}
+      </Head>
+      <div className="stack">
+        <section className="panel stack">
+          <div className="row calendarTools wrap">
+            <input
+              style={{ maxWidth: 185 }}
+              type="date"
+              aria-label="Choose a date"
+              value={day}
+              onChange={(e) => e.target.value && set(e.target.value)}
+            />
+            <button className="link" onClick={() => set(ctx.today)}>
+              Today
+            </button>
+            {!ctx.viewer && items.some((r) => r.kind === "task") && (
+              <button
+                className="link copyRoutine"
+                aria-label="Copy routine to another day"
+                onClick={() => copy(true)}
+              >
+                <Copy size={15} />
+                Copy routine<span> to another day</span>
+              </button>
+            )}
+          </div>
+          {copying && (
+            <Modal title="Repeat this routine" onClose={() => copy(false)}>
+              <form
+                className="stack"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  let target = e.currentTarget.elements.day.value;
+                  if (
+                    await ctx.plan(
+                      target,
+                      items.filter((r) => r.kind === "task"),
+                    )
+                  ) {
+                    set(target);
+                    copy(false);
+                    ctx.toast("Routine copied");
+                  }
+                }}
+              >
+                <p>
+                  Copy tasks from {dateLabel(day)} with fresh checkboxes. Linked
+                  meal ideas follow the new date. Appointments, reminders and
+                  personal notes stay here.
+                </p>
+                <Field
+                  label="Repeat on"
+                  name="day"
+                  type="date"
+                  required
+                  min={ctx.today}
+                  defaultValue={move(day < ctx.today ? ctx.today : day, 1)}
+                />
+                <button className="btn">Copy routine</button>
+              </form>
+            </Modal>
+          )}
+          <div className="week">
+            <button
+              aria-label="Previous week"
+              onClick={() => set(move(day, -7))}
+            >
+              <ChevronLeft />
+            </button>
+            {week.map((d) => (
+              <button
+                key={d}
+                aria-description={
+                  dateLabel(d, true) +
+                  (all.some((r) => r.at.startsWith(d)) ? ", has plans" : "")
+                }
+                aria-current={d === ctx.today ? "date" : undefined}
+                aria-pressed={d === day}
+                onClick={() => set(d)}
+              >
+                <small>
+                  {new Date(d + "T12:00").toLocaleDateString("en", {
+                    weekday: "short",
+                  })}
+                </small>{" "}
+                <b>{Number(d.slice(-2))}</b>
+                <i
+                  className={all.some((r) => r.at.startsWith(d)) ? "event" : ""}
+                />
+              </button>
+            ))}
+            <button aria-label="Next week" onClick={() => set(move(day, 7))}>
+              <ChevronRight />
+            </button>
+          </div>
+        </section>
+        <div className="pair topAlign">
+          <section className="panel stack">
+            <h2>{dateLabel(day, true)}</h2>
+            {!ctx.viewer && (
+              <Actions
+                ctx={ctx}
+                items={["task", "reminder", "appointment"]}
+                at={day + "T10:00"}
+              />
+            )}
+            <List
+              ctx={ctx}
+              items={items}
+              dated={false}
+              empty="No plans yet for this day."
+            />
+          </section>
+          <section className="panel">
+            <h2>Coming up</h2>
+            <List
+              ctx={ctx}
+              items={next.slice(0, 10)}
+              empty="No upcoming plans."
+            />
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+export function Notifications(ctx) {
+  const reminders = ctx.records
+    .filter(
+      (r) =>
+        ["reminder", "appointment", "booking"].includes(r.kind) &&
+        !r.data.done &&
+        (r.kind === "reminder" || r.at.slice(0, 10) >= ctx.today),
+    )
+    .reverse();
+  return (
+    <>
+      <Head
+        title="Notifications"
+        sub="Reminders appear here when you open Nurtora. They won’t alert your phone."
+      >
+        {!ctx.viewer && <Add onClick={() => ctx.log("reminder")}>Reminder</Add>}
+      </Head>
+      <section className="panel">
+        <h2>Reminders & visits</h2>
+        <List
+          ctx={ctx}
+          items={reminders}
+          empty={
+            <div className="emptyArt">
+              <img src="/birds.webp" alt="" width="118" />
+              <h3>You’re all caught up</h3>
+              <p>
+                Future reminders and visits for {ctx.child.name} will appear
+                here.
+              </p>
+            </div>
+          }
+        />
+        <LinkRow
+          title="View calendar"
+          icon={CalendarDays}
+          onClick={() => ctx.go("Calendar")}
+        />
+      </section>
+    </>
+  );
+}
+export function Reports(ctx) {
+  const [key, choose] = useState("sleep"),
+    [end, setEnd] = useState(ctx.today),
+    [span, setSpan] = useState(7),
+    [selected, set] = useState(null);
+  const labels = {
+    sleep: "Sleep",
+    feed: "Feeds",
+    diaper: "Diapers",
+    activity: "Activities",
+    lesson: "Lessons",
+    food: "Foods tried",
+    ...(ctx.parent ? { growth: "Growth logs", expense: "Expenses" } : {}),
+  };
+  const range = (offset) =>
+      Array.from({ length: span }, (_, i) => move(end, 1 + i - span + offset)),
+    days = range(0),
+    prev = range(-span);
+  const forDays = (ds) =>
+    ctx.records.filter((r) => ds.includes(r.at.slice(0, 10)));
+  const current = forDays(days),
+    tot = summary(current),
+    before = summary(forDays(prev));
+  const points = days.map(
+      (d) => summary(current.filter((r) => r.at.startsWith(d)))[key],
+    ),
+    peak = Math.max(1, ...points);
+  const format = (v, k = key) =>
+    k === "sleep"
+      ? duration(v)
+      : k === "expense"
+        ? "₹" + v.toLocaleString("en-IN")
+        : v;
+  const barLabel = (value) =>
+    key === "sleep" ? duration(value).replace(" ", "") : format(value);
+  const visible = current.filter(
+    (r) => r.kind === key && (!selected || r.at.startsWith(selected)),
+  );
+  return (
+    <>
+      <Head
+        title="Care reports"
+        sub={
+          ctx.child.name +
+          " · " +
+          ageLabel(ctx.months) +
+          " old · " +
+          dateLabel(days[0]) +
+          " – " +
+          dateLabel(end)
+        }
+      >
+        <Print />
+      </Head>
+      <div className="stack">
+        <section className="panel stack">
+          <div className="between wrap noPrint reportRange">
+            <Pills
+              items={{ 7: "7 days", 14: "14 days", 30: "30 days" }}
+              value={String(span)}
+              onClick={(v) => {
+                setSpan(+v);
+                set(null);
+              }}
+            />
+            <Field
+              label="End date"
+              type="date"
+              value={end}
+              max={ctx.today}
+              onChange={(e) => {
+                setEnd(e.target.value || ctx.today);
+                set(null);
+              }}
+            />
+          </div>
+          <div className="between wrap chartHead" tabIndex={-1}>
+            <div>
+              <h2>{labels[key]} by day</h2>
+              <strong aria-live="polite">{format(tot[key])}</strong>
+              <small>
+                Previous {span} days · {format(before[key])}
+              </small>
+            </div>
+            <label className="field noPrint">
+              Show
+              <select
+                value={key}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  set(null);
+                }}
+              >
+                {Object.entries(labels).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div
+            className="bars"
+            role="group"
+            aria-label={labels[key] + " by day"}
+            key={span + "-" + end + "-" + key}
+          >
+            {days.map((d, i) => (
+              <button
+                key={d}
+                aria-pressed={selected === d}
+                title={dateLabel(d) + " · " + format(points[i])}
+                aria-description={
+                  dateLabel(d, true) + " · " + format(points[i])
+                }
+                onClick={() => set(selected === d ? null : d)}
+              >
+                {span < 15 && <small>{barLabel(points[i])}</small>}{" "}
+                <i style={{ height: (points[i] / peak) * 125 + 3 + "px" }} />
+                <span>{Number(d.slice(-2))}</span>
+              </button>
+            ))}
+          </div>
+          <div className="between wrap chartNote">
+            <small>
+              {selected ? (
+                <button className="link" onClick={() => set(null)}>
+                  {dateLabel(selected)} ·{" "}
+                  {format(points[days.indexOf(selected)])} ×
+                </button>
+              ) : points.some(Boolean) ? (
+                "Select a day to see its entries."
+              ) : (
+                "No entries for this period."
+              )}
+            </small>
+            {span > 7 && (
+              <small className="scrollHint">Scroll for more dates →</small>
+            )}
+          </div>
+          <Why />
+          {key === "growth" && ctx.parent && (
+            <button
+              className="link noPrint"
+              onClick={() => ctx.go("Health", "growth")}
+            >
+              View measurements over time <ChevronRight size={16} />
+            </button>
+          )}
+        </section>
+        <section className="panel stack">
+          <h2>Totals for {span} days</h2>
+          <div className="metrics">
+            {Object.entries(labels).map(([k, l]) => (
+              <button
+                key={k}
+                onClick={() => {
+                  choose(k);
+                  set(null);
+                  const heading = document.querySelector(".chartHead");
+                  heading?.focus({ preventScroll: true });
+                  heading?.scrollIntoView({ block: "start" });
+                }}
+                aria-pressed={key === k}
+              >
+                <small>{l}</small>
+                <b>{format(tot[k], k)}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="panel">
+          <div className="between">
+            <h2>
+              {selected ? dateLabel(selected) : labels[key]} · {visible.length}{" "}
+              {visible.length === 1 ? "entry" : "entries"}
+            </h2>
+            {selected && (
+              <button className="link" onClick={() => set(null)}>
+                All dates
+              </button>
+            )}
+          </div>
+          {Object.hasOwn(kinds, key) ? (
+            <List
+              ctx={ctx}
+              items={visible}
+              empty="No entries here yet. Choose another day or date range."
+            />
+          ) : visible.length ? (
+            visible.map((r) => (
+              <p key={r.id}>
+                {dateLabel(r.at)} · {r.title}
+              </p>
+            ))
+          ) : (
+            <Empty>No records yet.</Empty>
+          )}
+        </section>
+        {ctx.parent && (
+          <LinkRow
+            title="Add a household expense"
+            icon={HandCoins}
+            onClick={() => ctx.log("expense")}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+import { ActiveSleep } from "./sleep";
+export function Health(ctx) {
+  const [all, setAll] = useState(false);
+  const p = ctx.child.profile,
+    logs = ctx.records.filter((r) =>
+      ["observation", "growth", "appointment", "vaccine"].includes(r.kind),
+    ),
+    observations = logs.filter((r) => r.kind === "observation"),
+    checkups = ctx.records
+      .filter(
+        (r) =>
+          (r.kind === "appointment" && r.at.slice(0, 10) >= ctx.today) ||
+          (r.kind === "reminder" &&
+            r.data.careType === "checkup" &&
+            !r.data.done),
+      )
+      .sort((a, b) => a.at.localeCompare(b.at));
+  useEffect(() => {
+    if (ctx.parent && ["documents", "growth"].includes(ctx.focus)) {
+      const target = document.querySelector(
+        ctx.focus === "growth" ? ".growthPanel" : ".documents",
+      );
+      target?.scrollIntoView({ block: "start" });
+      (ctx.focus === "documents"
+        ? target
+        : target?.querySelector("button")
+      )?.focus({ preventScroll: true });
+    }
+  }, [ctx.parent, ctx.focus]);
+  return (
+    <>
+      <Head
+        title="Health journal"
+        sub={ctx.child.name + " · " + ageLabel(ctx.months) + " old"}
+      >
+        <Print />
+      </Head>
+      <VisitSummary ctx={ctx} logs={logs} />
+      <div className="stack healthJournal noPrint">
+        <section className="emergencyInfo">
+          <div className="between wrap">
+            <h2>Emergency information</h2>
+            <a href="tel:112" className="btn">
+              India · Call 112
+            </a>
+          </div>
+          <p>
+            In an emergency, call{" "}
+            <a href="https://www.mha.gov.in/index.php/nirbhayaerss-section">
+              112 in India
+            </a>{" "}
+            or your local emergency services immediately. Don’t wait for a reply
+            from Nora.
+          </p>
+          <div className="emergencyDetails">
+            <p>
+              <b>Allergies</b> · {p.allergies.join(", ") || "None recorded"}
+            </p>
+            {(ctx.parent || p.emergency) && (
+              <p>
+                <b>Emergency contact</b> · {p.emergency || "Not added"}{" "}
+                {ctx.parent &&
+                  p.emergency &&
+                  (p.shareEmergency
+                    ? " · Visible to caregivers"
+                    : " · Parents only")}
+              </p>
+            )}
+            <p>
+              <b>Dietary restrictions</b> · {p.restrictions || "None recorded"}
+            </p>
+            {ctx.parent && (
+              <p>
+                <b>Care notes</b> · {p.medical || "None recorded"}
+              </p>
+            )}
+          </div>
+          {ctx.parent && (
+            <button className="link" onClick={() => ctx.open("switch")}>
+              Manage profile <ChevronRight size={16} />
+            </button>
+          )}
+        </section>
+        {!ctx.viewer && (
+          <Actions
+            ctx={ctx}
+            items={
+              ctx.parent
+                ? [
+                    "growth",
+                    "observation",
+                    "vaccine",
+                    "appointment",
+                    "reminder",
+                  ]
+                : ["appointment", "reminder"]
+            }
+          >
+            {ctx.parent && (
+              <button
+                onClick={() => {
+                  const folder = document.querySelector(".documents");
+                  folder?.scrollIntoView({ block: "start" });
+                  folder?.focus({ preventScroll: true });
+                }}
+              >
+                <FolderOpen size={15} />
+                Documents
+              </button>
+            )}
+          </Actions>
+        )}
+        <div className="pair topAlign">
+          <div className="stack">
+            {ctx.parent && <Growth ctx={ctx} />}
+            <section className="panel">
+              <h2>Records & visits</h2>
+              <List
+                ctx={ctx}
+                items={all ? logs : logs.slice(0, 4)}
+                empty={
+                  "Health entries for " + ctx.child.name + " will appear here."
+                }
+              />
+              {logs.length > 4 && (
+                <button
+                  className="link"
+                  aria-expanded={all}
+                  onClick={() => setAll(!all)}
+                >
+                  {all
+                    ? "Show recent records"
+                    : "View all " + logs.length + " records"}
+                </button>
+              )}
+            </section>
+          </div>
+          <div className="stack">
+            {ctx.parent && <Documents ctx={ctx} />}
+            <section className="panel stack">
+              <div className="between wrap">
+                <h2>Care reminders</h2>
+                <button className="link" onClick={() => ctx.go("Calendar")}>
+                  <CalendarDays size={17} />
+                  Calendar
+                </button>
+              </div>
+              {checkups.length > 0 && <List ctx={ctx} items={checkups} />}
+              <p>
+                Confirm dates with your clinician. Your family can see reminders
+                in Nurtora. They won’t alert your phone.
+              </p>
+              {!ctx.viewer && (
+                <div className="checkupList">
+                  {["Vaccination visit", "Dental check", "Vision check"].map(
+                    (t) => (
+                      <button
+                        className="between"
+                        key={t}
+                        onClick={() =>
+                          ctx.log("reminder", null, "", {
+                            title: t,
+                            careType: "checkup",
+                          })
+                        }
+                      >
+                        {t}
+                        <Plus size={18} />
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+              <a href="https://www.mohfw.gov.in/sites/default/files/Routine%20Immunization%20Manual%20For%20Health%20Workers.pdf#page=41">
+                India’s national immunisation schedule · Ministry of Health
+                (PDF)
+              </a>
+            </section>
+            <section className="panel stack">
+              <h2>For the next doctor’s visit</h2>
+              <p>
+                {ctx.parent ? "Save questions with your observations. " : ""}
+                Print / PDF includes the profile details above and your visible
+                health entries. Documents stay separate.
+              </p>
+              {observations.map((r) => (
+                <div key={r.id}>
+                  <small>{dateLabel(r.at, true)}</small>
+                  <p>
+                    <b>{r.title}</b>
+                  </p>
+                  <p>
+                    {[r.data.since, r.data.questions]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              ))}
+              <small>
+                This journal cannot diagnose symptoms or interpret growth
+                measurements.
+              </small>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Invite({ ctx, onClose }) {
+  const [code, set] = useState(""),
+    [role, choose] = useState("caregiver");
+  return (
+    <Modal title="Invite to your family" onClose={onClose}>
+      {code ? (
+        <div className="stack">
+          <p>
+            Share this one-time code privately with your chosen caregiver. They
+            can redeem it in Family.
+          </p>
+          <input aria-label="Invitation code" readOnly value={code} />
+          <button
+            className="btn"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(code);
+                ctx.toast("Copied");
+              } catch {
+                ctx.toast("Select the code to copy it manually.");
+              }
+            }}
+          >
+            <Copy size={17} />
+            Copy code
+          </button>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            let expires = e.currentTarget.expires.value;
+            let r = await ctx.mutate("invite", {
+              role,
+              childId: e.currentTarget.elements.scope?.value || null,
+              expires: expires || null,
+            });
+            if (r) set(r.inviteCode);
+          }}
+        >
+          <Field
+            label="Access level"
+            options={["caregiver", "viewer", "parent"]}
+            value={role}
+            onChange={(e) => choose(e.target.value)}
+          />
+          <p>
+            {
+              {
+                caregiver: "Can see shared care, add logs and update routines.",
+                viewer: "Read-only access to shared care.",
+                parent:
+                  "Can edit profiles, see health details and manage care.",
+              }[role]
+            }{" "}
+            {role === "parent" && "Parents have access to all children. "}Nora
+            chats, memories and wellbeing entries stay private.
+          </p>
+          {role !== "parent" && (
+            <label className="field">
+              Children to share
+              <select name="scope" defaultValue={ctx.child.id}>
+                {ctx.state.children.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} only
+                  </option>
+                ))}
+                <option value="">All current and future children</option>
+              </select>
+            </label>
+          )}
+          <Field
+            name="expires"
+            min={ctx.today}
+            type="date"
+            label="Access ends (optional)"
+          />
+          <button className="btn">Generate invite code</button>
+        </form>
+      )}
+    </Modal>
+  );
+}
+export function Family(ctx) {
+  const [action, set] = useState(""),
+    {
+      state: { family, user },
+      go,
+      records,
+      child,
+      today,
+      log,
+      owner,
+      viewer,
+      parent,
+    } = ctx;
+  const entries = records.filter((r) => r.at.startsWith(today)),
+    tot = summary(entries),
+    tasks = entries.filter((r) => r.kind === "task" && !r.data.done).reverse();
+  const last = (kind) => entries.find((x) => x.kind === kind);
+  return (
+    <>
+      <Head
+        title={family.name || "My family"}
+        sub={
+          user.demo
+            ? "Fictional demo family · Use sample data only"
+            : "Shared care for " + child.name
+        }
+      >
+        {owner && <Add onClick={() => set("invite")}>Invite caregiver</Add>}
+      </Head>
+      <div className="pair topAlign familyOverview">
+        <div className="stack">
+          <section className="panel">
+            <div className="between">
+              <h2>Child profiles</h2>
+              <button className="link" onClick={() => ctx.open("switch")}>
+                {parent ? "Manage" : "Switch"}
+              </button>
+            </div>
+            {ctx.state.children.map((c) => (
+              <LinkRow
+                key={c.id}
+                icon={() => <Avatar person={c} demo={user.demo} />}
+                title={c.name}
+                sub={
+                  c.id === child.id ? "Current profile" : "Switch to this child"
+                }
+                onClick={() => {
+                  ctx.select(c.id);
+                  go("Home");
+                }}
+              />
+            ))}
+          </section>
+          <section className="panel stack">
+            <h2>Family members</h2>
+            {family.members.map((m) => (
+              <div key={m.id} className="between">
+                <div>
+                  <b>
+                    {m.name}
+                    {m.id === user.id ? " (you)" : ""}
+                  </b>
+                  <p className="muted">
+                    {m.role}
+                    {m.scope
+                      ? " · " +
+                        ctx.state.children.find((c) => c.id === m.scope)?.name +
+                        " only"
+                      : " · All children"}
+                    {m.expires ? " · through " + m.expires : ""}
+                  </p>
+                </div>
+                {owner && m.id !== user.id && (
+                  <button
+                    className="link danger"
+                    onClick={() => {
+                      if (confirm("Revoke access now?"))
+                        ctx.mutate("members/" + m.id, {}, "DELETE");
+                    }}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </div>
+            ))}
+            {owner ? (
+              <details>
+                <summary>Join another family</summary>
+                <Join ctx={ctx} />
+              </details>
+            ) : (
+              <button
+                className="link danger"
+                onClick={async () => {
+                  if (
+                    confirm("Leave this family?") &&
+                    (await ctx.mutate("leave", {}))
+                  )
+                    go("Home");
+                }}
+              >
+                Leave family
+              </button>
+            )}
+          </section>
+          <section className="panel">
+            <div className="between">
+              <h2>Announcements</h2>
+              {!viewer && (
+                <button className="link" onClick={() => log("announcement")}>
+                  Add post
+                </button>
+              )}
+            </div>
+            <List
+              ctx={ctx}
+              empty="Messages for everyone who shares care will appear here."
+              items={records.filter((r) => r.kind === "announcement")}
+            />
+          </section>
+          <section className="panel">
+            {[
+              ["Wellbeing", Flower2],
+              ["Experts", Stethoscope],
+              ["Subscription", HandCoins],
+              ["Settings", Settings],
+            ].map(([title, icon]) => (
+              <LinkRow
+                key={title}
+                icon={icon}
+                title={title}
+                onClick={() => go(title)}
+              />
+            ))}
+          </section>
+        </div>
+        <div className="stack">
+          <section className="panel stack handover">
+            <div className="between">
+              <h2>Today’s handover</h2>
+              <Print />
+            </div>
+            {ctx.timer && <ActiveSleep ctx={ctx} />}
+            <p>
+              {child.name} · {tot.feed} feeds, {duration(tot.sleep)} of sleep
+              and {tot.diaper} diaper changes logged.
+            </p>
+            {["feed", "sleep", "diaper", "note"].map(
+              (k) =>
+                last(k) && (
+                  <div key={k} className="row">
+                    <Badge kind={k} />
+                    <div>
+                      <b>{last(k).title}</b>
+                      <br />
+                      <small>
+                        {clock(last(k).at)} · {last(k).author}
+                      </small>
+                    </div>
+                  </div>
+                ),
+            )}
+            <h3>Next on the plan</h3>
+            <List
+              ctx={ctx}
+              items={tasks}
+              dated={false}
+              empty="No outstanding tasks for today."
+            />
+            <LinkRow
+              title="Family calendar"
+              icon={CalendarDays}
+              onClick={() => go("Calendar")}
+            />
+          </section>
+          {parent && (
+            <section className="panel stack">
+              <h2>Little moments</h2>
+              <Actions ctx={ctx} items={["journal", "milestone", "expense"]} />
+              <List
+                ctx={ctx}
+                items={records
+                  .filter((r) =>
+                    ["milestone", "journal", "expense"].includes(r.kind),
+                  )
+                  .slice(0, 6)}
+                empty="Collect memories and milestones here."
+              />
+            </section>
+          )}
+          <LinkRow
+            title="Check conflicting advice"
+            sub="Explore a claim together"
+            icon={MessageCircleHeart}
+            onClick={() => go("Myth checker")}
+          />
+        </div>
+      </div>
+      {action === "invite" && <Invite ctx={ctx} onClose={() => set("")} />}
+    </>
+  );
+}
+export function Wellbeing(ctx) {
+  const [prompt, set] = useState(0);
+  const ideas = [
+    "Pick one thing that can wait until tomorrow. Who could help with another?",
+    "Name one moment today that felt like your own. How could you make room for it again?",
+    "Try asking your partner, “Can you take over one task while I take a break?”",
+  ];
+  return (
+    <>
+      <Head
+        title="A moment for you"
+        sub={ctx.state.user.name.split(" ")[0] + ", how are you feeling today?"}
+      />
+      <div className="pair topAlign">
+        <div className="panel stack">
+          <h2>Private check-in</h2>
+          <p>
+            Only you can see these entries in Nurtora. There’s no score to keep
+            up with.
+          </p>
+          <Add onClick={() => ctx.log("wellbeing")}>Check in</Add>
+          <List
+            ctx={ctx}
+            empty="Your private check-ins will appear here whenever you’re ready."
+            items={ctx.records.filter((r) => r.kind === "wellbeing")}
+          />
+        </div>
+        <div className="panel stack reflection">
+          <div className="row">
+            <div>
+              <h2>A small pause</h2>
+              <p key={prompt} aria-live="polite" className="fade">
+                {ideas[prompt]}
+              </p>
+            </div>
+            <img alt="" width="142" src="/pause.webp" />
+          </div>
+          <button
+            className="link"
+            onClick={() => set((prompt + 1) % ideas.length)}
+          >
+            Another reflection
+          </button>
+          {!ctx.viewer && (
+            <button
+              className="btn secondary"
+              onClick={() =>
+                ctx.log("task", null, undefined, { title: "A break for me" })
+              }
+            >
+              Plan a break together
+            </button>
+          )}
+          <small>
+            If you’re struggling, consider speaking to a trusted person or a
+            qualified mental health professional. For immediate danger, contact
+            emergency services.
+          </small>
+        </div>
+      </div>
+    </>
+  );
+}

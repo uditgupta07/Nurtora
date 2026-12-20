@@ -1,0 +1,127 @@
+{
+  "audience": "6–12 months · India · ready for solids",
+  "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+  "recipes": [
+    {
+      "id": "banana",
+      "title": "Ripe banana mash",
+      "icon": "Banana",
+      "minutes": 5,
+      "ingredients": [
+        "Banana"
+      ],
+      "source": [
+        "UNICEF India · infant diet examples, p. 5",
+        "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
+      ],
+      "method": "Wash and peel a very ripe banana. Remove strings. Mash the soft flesh until there are no firm pieces. Serve fresh."
+    },
+    {
+      "id": "khichdi",
+      "title": "Moong dal khichdi",
+      "icon": "CookingPot",
+      "minutes": 35,
+      "ingredients": [
+        "Rice",
+        "Split moong dal",
+        "Carrot"
+      ],
+      "source": [
+        "National Health Mission · complementary foods",
+        "https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=53"
+      ],
+      "method": "Rinse rice and split dal well. Wash, peel and dice the carrot. Simmer together in clean water until the rice and dal break down and the carrot crushes easily. Mash thoroughly with a little cooking water."
+    },
+    {
+      "id": "roots",
+      "title": "Sweet potato & carrot",
+      "icon": "Carrot",
+      "minutes": 25,
+      "ingredients": [
+        "Sweet potato",
+        "Carrot"
+      ],
+      "source": [
+        "NHS · root vegetable mash",
+        "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/root-vegetable-mash/"
+      ],
+      "method": "Wash and peel both roots. Chop and boil the carrot first, then add the sweet potato. Cook until both vegetables crush easily. Drain and blend or mash smooth."
+    },
+    {
+      "id": "apple",
+      "title": "Steamed apple mash",
+      "icon": "Apple",
+      "minutes": 20,
+      "ingredients": [
+        "Apple"
+      ],
+      "source": [
+        "UNICEF India · infant diet examples, p. 5",
+        "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
+      ],
+      "method": "Wash, peel and core an apple. Remove every seed. Steam chopped pieces until completely soft, then mash smoothly with a fork. Never offer hard apple pieces."
+    },
+    {
+      "id": "palak",
+      "title": "Palak dal & rice",
+      "icon": "Leaf",
+      "minutes": 40,
+      "ingredients": [
+        "Rice",
+        "Toor dal",
+        "Spinach",
+        "Sunflower oil"
+      ],
+      "source": [
+        "UNICEF India · infant diet examples, p. 5",
+        "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
+      ],
+      "method": "Wash and rinse the rice and split toor dal. Simmer in clean water until very soft. Add thoroughly washed, finely chopped spinach and cook through. Blend with a little sunflower oil until no coarse leaves remain."
+    },
+    {
+      "id": "papaya",
+      "title": "Ripe papaya mash",
+      "icon": "Sprout",
+      "minutes": 5,
+      "ingredients": [
+        "Papaya"
+      ],
+      "source": [
+        "National Health Mission · complementary foods",
+        "https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=53"
+      ],
+      "method": "Wash a fully ripe papaya. Remove skin and every seed. Mash the soft flesh to a smooth texture, checking for any firm pieces. Serve fresh."
+    },
+    {
+      "id": "avocado",
+      "title": "Banana & avocado",
+      "icon": "Banana",
+      "minutes": 10,
+      "ingredients": [
+        "Banana",
+        "Avocado"
+      ],
+      "source": [
+        "NHS · avocado & banana",
+        "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/smashed-avocado-and-banana/"
+      ],
+      "method": "Wash the fruit. Peel a ripe banana and scoop out soft avocado flesh, discarding the stone. Mash both together until smooth. Serve fresh."
+    },
+    {
+      "id": "egg",
+      "title": "Soft scrambled egg",
+      "icon": "Egg",
+      "minutes": 10,
+      "ingredients": [
+        "Egg",
+        "Pasteurised whole milk",
+        "Vegetable oil spread"
+      ],
+      "source": [
+        "NHS · scrambled egg",
+        "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/scrambled-egg/"
+      ],
+      "method": "Use only after egg and dairy have each been tolerated. Whisk egg with a little pasteurised whole milk. Stir in a pan with unsalted vegetable oil spread until firmly cooked through with no liquid egg. Mash finely. Check every spread ingredient."
+    }
+  ]
+}

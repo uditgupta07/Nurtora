@@ -1,0 +1,589 @@
+"""Scoped family data, including the shared timeline and private journals."""
+
+import json
+import secrets
+from datetime import date, datetime
+from typing import Literal
+
+from fastapi import APIRouter, Request, Response
+from pydantic import Field
+
+from .auth import Code, Input, Name, cookie, limit
+from .catalogue import check_link
+from .storage import (
+    KINDS,
+    account,
+    audit,
+    check,
+    child_access,
+    digest,
+    instant,
+    record_access,
+    revision,
+    session,
+    set_plan,
+    stamp,
+    state,
+    uid,
+)
+
+router = APIRouter(prefix="/api")
+
+
+class UserPatch(Input):
+    name: Name | None = None
+    preferences: dict | None = None
+
+
+class Child(Input):
+    name: Name
+    dob: str
+    profile: dict = Field(default_factory=dict)
+
+
+class ChildPatch(Input):
+    name: Name | None = None
+    dob: str | None = None
+    profile: dict | None = None
+
+
+class Record(Input):
+    childId: str
+    kind: str
+    at: str | None = None
+    title: str = Field(min_length=1, max_length=2000)
+    data: dict = Field(default_factory=dict)
+
+
+class RecordPatch(Input):
+    revision: str | None = None
+    at: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=2000)
+    data: dict | None = None
+
+
+class Invite(Input):
+    role: Literal["parent", "caregiver", "viewer"]
+    childId: str | None = None
+    expires: str | None = None
+
+
+class Join(Input):
+    code: Code
+
+
+class Subscription(Input):
+    plan: Literal["Free", "Premium", "Family"]
+    cycle: Literal["monthly", "annual"] = "monthly"
+    trial: bool = False
+    coupon: str = Field(default="", max_length=30)
+
+
+def safe_json(obj, depth=0):
+    check(depth <= 5, "Too many nested fields.", 422)
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            check(
+                key not in {"__proto__", "constructor", "prototype"},
+                "Invalid field.",
+                422,
+            )
+            safe_json(value, depth + 1)
+    elif isinstance(obj, list):
+        for value in obj:
+            safe_json(value, depth + 1)
+    if depth == 0:
+        try:
+            body = json.dumps(obj, ensure_ascii=False, allow_nan=False)
+            check(len(body.encode()) <= 8192, "Please enter less text.", 413)
+            return body
+        except ValueError:
+            check(False, "Invalid data.", 422)
+
+
+def valid_date(value, with_time=False):
+    try:
+        fmt = "%Y-%m-%dT%H:%M" if with_time else "%Y-%m-%d"
+        return datetime.strptime(value, fmt).strftime(fmt) == value
+    except ValueError:
+        return False
+
+
+def validate_fields(data, kind):
+    # All user-visible fields are plain values. Only named string lists cross
+    # the API boundary. React callers must never receive a map where text is expected.
+    for key, value in data.items():
+        if key in {"ingredients", "items"} and kind == "record":
+            check(
+                isinstance(value, list)
+                and len(value) <= 160
+                and all(isinstance(v, str) and len(v) <= 256 for v in value),
+                "Provide a list of names.",
+                422,
+            )
+        else:
+            check(
+                value is None or isinstance(value, (str, bool, int, float)),
+                "Use simple field values.",
+                422,
+            )
+        if key in {
+            "note",
+            "subtitle",
+            "assignee",
+            "since",
+            "questions",
+            "feedback",
+            "title",
+            "diet",
+            "restrictions",
+            "sleep",
+            "interests",
+            "language",
+            "languages",
+            "country",
+            "region",
+            "goals",
+            "recipe",
+            "recipeVersion",
+            "activity",
+            "category",
+            "lesson",
+            "guide",
+            "week",
+            "day",
+            "budget",
+            "family",
+        }:
+            check(isinstance(value, str), "Use text for this field.", 422)
+        if key in {"dark", "large", "reduce", "done", "memoryEnabled", "allowRemote"}:
+            check(isinstance(value, bool), "Choose yes or no.", 422)
+        if key == "icon":
+            check(isinstance(value, str) and value in KINDS, "Unrecognized icon.", 422)
+        if key == "mealSlot":
+            check(
+                value in ("", "Breakfast", "Lunch", "Dinner"), "Unknown meal slot.", 422
+            )
+
+
+@router.get("/state")
+def current(req: Request):
+    with session(req.app.state.db, readonly=True) as db:
+        return state(db, cookie(req))
+
+
+@router.get("/export")
+def export(req: Request, response: Response):
+    with session(req.app.state.db) as db:
+        user, _, _ = account(db, cookie(req))
+        data = state(db, cookie(req))
+        data.pop("recipes", None)
+        data["consent"] = [
+            dict(row)
+            for row in db.execute(
+                "SELECT purpose,version,granted,created FROM consent_events WHERE user=?",
+                (user,),
+            )
+        ]
+        audit(db, user, "workspace.export")
+        response.headers["Content-Disposition"] = (
+            f'attachment; filename="nurtora-{stamp()[:10]}.json"'
+        )
+        return data
+
+
+@router.patch("/user")
+def change_user(payload: UserPatch, req: Request):
+    with session(req.app.state.db) as db:
+        user, _, _ = account(db, cookie(req))
+        if payload.name:
+            db.execute("UPDATE users SET name=? WHERE id=?", (payload.name, user))
+            db.execute(
+                "UPDATE families SET name=? WHERE owner=?",
+                (payload.name + "’s family", user),
+            )
+        if payload.preferences is not None:
+            validate_fields(payload.preferences, "preferences")
+            old = json.loads(
+                db.execute(
+                    "SELECT preferences FROM users WHERE id=?", (user,)
+                ).fetchone()[0]
+            )
+            for key in ("memoryEnabled", "allowRemote"):
+                if (
+                    key in payload.preferences
+                    and old.get(key) != payload.preferences[key]
+                ):
+                    check(
+                        isinstance(payload.preferences[key], bool),
+                        "Choose yes or no.",
+                        422,
+                    )
+                    db.execute(
+                        """INSERT INTO consent_events(user,purpose,version,granted,created)
+                            VALUES(?,?,'local-1',?,?)""",
+                        (user, key, payload.preferences[key], instant()),
+                    )
+            db.execute(
+                "UPDATE users SET preferences=? WHERE id=?",
+                (safe_json(old | payload.preferences), user),
+            )
+        return state(db, cookie(req))
+
+
+def store_child(db, family, id, name, dob, profile):
+    today = date.fromisoformat(stamp()[:10])
+    check(
+        valid_date(dob)
+        and dob <= stamp()[:10]
+        and today.year - int(dob[:4]) - (stamp()[5:10] < dob[5:]) <= 18,
+        "Choose a birth date from age 0 through 18.",
+        422,
+    )
+    allergies = profile.pop("allergies", [])
+    validate_fields(profile, "profile")
+    check(
+        isinstance(allergies, list)
+        and len(allergies) <= 100
+        and all(isinstance(a, str) and 0 < len(a.strip()) <= 100 for a in allergies),
+        "Enter allergies as separate names.",
+        422,
+    )
+    if id:
+        db.execute(
+            "UPDATE children SET name=?,dob=?,profile=? WHERE family=? AND id=?",
+            (name, dob, safe_json(profile), family, id),
+        )
+        db.execute("DELETE FROM allergies WHERE child=?", (id,))
+    else:
+        id = uid()
+        db.execute(
+            "INSERT INTO children VALUES(?,?,?,?,?)",
+            (id, family, name, dob, safe_json(profile)),
+        )
+    db.executemany(
+        "INSERT OR IGNORE INTO allergies VALUES(?,?)",
+        [(id, a.strip()) for a in allergies],
+    )
+
+
+@router.post("/children")
+def new_child(payload: Child, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role in {"owner", "parent"})
+        store_child(db, family, None, payload.name, payload.dob, payload.profile)
+        audit(db, user, "child.added")
+        return state(db, cookie(req))
+
+
+@router.patch("/children/{id}")
+def change_child(id: str, payload: ChildPatch, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role in {"owner", "parent"})
+        child = next(
+            (c for c in state(db, cookie(req))["children"] if c["id"] == id), None
+        )
+        check(child, "Child unavailable.", 404)
+        store_child(
+            db,
+            family,
+            id,
+            payload.name or child["name"],
+            payload.dob or child["dob"],
+            child["profile"] | (payload.profile or {}),
+        )
+        audit(db, user, "child.updated")
+        return state(db, cookie(req))
+
+
+@router.delete("/children/{id}")
+def remove_child(id: str, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role == "owner")
+        child_access(db, family, id, user)
+        db.execute("DELETE FROM children WHERE id=? AND family=?", (id, family))
+        audit(db, user, "child.deleted")
+        return state(db, cookie(req))
+
+
+def validate_record(kind, title, data, at):
+    check(kind in KINDS, "Unknown record type.", 422)
+    check(valid_date(at, True), "Use YYYY-MM-DDTHH:mm in India time.", 422)
+    check(title.strip(), "Please add a title.", 422)
+    validate_fields(data, "record")
+    bounds = {"kg": (0.01, 500), "cm": (1, 275), "headCm": (1, 150)}
+    if kind == "growth":
+        check(
+            any(data.get(k) not in (None, "") for k in bounds),
+            "Add at least one measurement.",
+            422,
+        )
+        check(at <= stamp(), "Use a measurement time up to now.", 422)
+    for key in {
+        "sleep": ["minutes"],
+        "feed": ["ml"],
+        "growth": list(bounds),
+        "expense": ["amount"],
+    }.get(kind, []):
+        if key in data and data[key] not in (None, ""):
+            try:
+                number = float(data[key])
+                check(
+                    not isinstance(data[key], bool) and 0 <= number <= 1e9,
+                    "Enter a non-negative number.",
+                    422,
+                )
+                if kind == "growth":
+                    low, high = bounds[key]
+                    check(
+                        low <= number <= high,
+                        "Check the measurement and its unit.",
+                        422,
+                    )
+                    data[key] = number
+            except (ValueError, TypeError, OverflowError):
+                check(False, "Enter a valid number.", 422)
+    return safe_json(data)
+
+
+class RoutineItem(Input):
+    title: str = Field(min_length=1, max_length=250)
+    time: str
+    icon: str = "task"
+    subtitle: str = Field(default="", max_length=250)
+    assignee: str = Field(default="", max_length=64)
+    mealSlot: Literal["Breakfast", "Lunch", "Dinner", ""] = ""
+
+
+class Routine(Input):
+    childId: str
+    day: str
+    items: list[RoutineItem] = Field(min_length=1, max_length=24)
+
+
+@router.post("/routines")
+def create_routine(payload: Routine, req: Request):
+    """Install a complete plan or none. Never replace an existing family schedule."""
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        child_access(db, family, payload.childId, user)
+        check(record_access("task", role, True, True))
+        check(valid_date(payload.day), "Choose a valid day.", 422)
+        check(
+            not db.execute(
+                "SELECT 1 FROM records WHERE child=? AND kind='task' AND at BETWEEN ? AND ?",
+                (payload.childId, payload.day + "T00:00", payload.day + "T23:59"),
+            ).fetchone(),
+            "A routine already exists for that day. Open the calendar to edit it.",
+            409,
+        )
+        for item in payload.items:
+            at = payload.day + "T" + item.time
+            data = item.model_dump(exclude={"title", "time"})
+            data["done"] = False
+            if item.mealSlot:
+                data["subtitle"] = ""
+            db.execute(
+                "INSERT INTO records VALUES (?,?,?,?,?,?,?)",
+                (
+                    uid(),
+                    payload.childId,
+                    user,
+                    "task",
+                    at,
+                    item.title.strip(),
+                    validate_record("task", item.title, data, at),
+                ),
+            )
+        audit(db, user, "routine.created")
+        return state(db, cookie(req))
+
+
+@router.post("/records")
+def new_record(payload: Record, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        child_access(db, family, payload.childId, user)
+        check(record_access(payload.kind, role, True, True))
+        at = payload.at or stamp()
+        data = validate_record(payload.kind, payload.title, payload.data, at)
+        check_link(db, payload.kind, payload.data)
+        db.execute(
+            "INSERT INTO records VALUES(?,?,?,?,?,?,?)",
+            (
+                uid(),
+                payload.childId,
+                user,
+                payload.kind,
+                at,
+                payload.title.strip(),
+                data,
+            ),
+        )
+        audit(db, user, "entry.added")
+        return state(db, cookie(req))
+
+
+def editable(db, cookie_value, id, expected):
+    user, family, role = account(db, cookie_value)
+    row = db.execute(
+        """SELECT r.* FROM records r JOIN children c ON c.id=r.child
+                        WHERE r.id=? AND c.family=?""",
+        (id, family),
+    ).fetchone()
+    check(
+        row and record_access(row["kind"], role, row["user"] == user, True),
+        "Record unavailable.",
+        404,
+    )
+    child_access(db, family, row["child"], user)
+    check(
+        expected is None or expected == revision(row),
+        "Another caregiver changed this entry. Reopen the latest version to edit it.",
+        409,
+    )
+    return user, row
+
+
+@router.patch("/records/{id}")
+def change_record(id: str, payload: RecordPatch, req: Request):
+    with session(req.app.state.db) as db:
+        user, row = editable(db, cookie(req), id, payload.revision)
+        title, at = payload.title or row["title"], payload.at or row["at"]
+        previous = json.loads(row["data"])
+        merged = previous | (payload.data or {})
+        check_link(db, row["kind"], merged, previous)
+        if row["kind"] == "task" and merged.get("mealSlot"):
+            merged["subtitle"] = ""
+        data = validate_record(
+            row["kind"], title, {k: v for k, v in merged.items() if v is not None}, at
+        )
+        db.execute(
+            "UPDATE records SET title=?,at=?,data=? WHERE id=?",
+            (title.strip(), at, data, id),
+        )
+        audit(db, user, "entry.updated")
+        return state(db, cookie(req))
+
+
+@router.delete("/records/{id}")
+def remove_record(id: str, req: Request, revision: str | None = None):
+    with session(req.app.state.db) as db:
+        user, _ = editable(db, cookie(req), id, revision)
+        db.execute("DELETE FROM records WHERE id=?", (id,))
+        audit(db, user, "entry.deleted")
+        return state(db, cookie(req))
+
+
+@router.post("/subscription")
+def subscription(payload: Subscription, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role == "owner")
+        set_plan(
+            db,
+            family,
+            payload.plan,
+            payload.cycle,
+            payload.coupon.strip().upper(),
+            payload.trial,
+        )
+        audit(db, user, "demo.plan.changed")
+        return state(db, cookie(req))
+
+
+@router.post("/invite")
+def invite(payload: Invite, req: Request):
+    code = secrets.token_urlsafe(18)
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role == "owner")
+        check(
+            db.execute("SELECT enabled FROM flags WHERE key='new_invites'").fetchone()[
+                0
+            ],
+            "Invites are paused.",
+        )
+        if payload.childId is not None:
+            check(
+                payload.role != "parent", "Parent access covers the entire family.", 422
+            )
+            child_access(db, family, payload.childId, user)
+        if payload.expires:
+            check(
+                valid_date(payload.expires) and payload.expires >= stamp()[:10],
+                "Choose today or later.",
+                422,
+            )
+        db.execute(
+            "INSERT INTO invitations VALUES(?,?,?,?,?,?)",
+            (
+                digest(code),
+                family,
+                payload.role,
+                payload.expires or None,
+                instant() + 86400,
+                payload.childId,
+            ),
+        )
+        audit(db, user, "invite.created")
+        return dict(state(db, cookie(req)), inviteCode=code)
+
+
+@router.post("/join")
+def join(payload: Join, req: Request):
+    limit(req, "join")
+    with session(req.app.state.db) as db:
+        user, _, _ = account(db, cookie(req))
+        code = digest(payload.code)
+        row = db.execute(
+            """SELECT * FROM invitations WHERE digest=? AND valid_until>?
+                         AND (expires IS NULL OR expires>=?)""",
+            (code, instant(), stamp()[:10]),
+        ).fetchone()
+        check(row, "Invalid or expired invitation.", 404)
+        check(
+            not db.execute(
+                "SELECT 1 FROM families WHERE owner=? AND id=?", (user, row["family"])
+            ).fetchone(),
+            "This is your own family.",
+            409,
+        )
+        db.execute("DELETE FROM invitations WHERE digest=?", (code,))
+        db.execute(
+            "INSERT OR REPLACE INTO members VALUES(?,?,?,?,?)",
+            (row["family"], user, row["role"], row["expires"], row["scope"]),
+        )
+        db.execute("UPDATE users SET active_family=? WHERE id=?", (row["family"], user))
+        audit(db, user, "invite.accepted")
+        return state(db, cookie(req))
+
+
+@router.delete("/members/{id}")
+def revoke(id: str, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role == "owner" and user != id)
+        check(
+            db.execute(
+                "DELETE FROM members WHERE family=? AND user=?", (family, id)
+            ).rowcount,
+            "Member unavailable.",
+            404,
+        )
+        audit(db, user, "member.revoked")
+        return state(db, cookie(req))
+
+
+@router.post("/leave")
+def leave(req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        check(role != "owner", "You own this family.", 409)
+        db.execute("DELETE FROM members WHERE family=? AND user=?", (family, user))
+        db.execute("UPDATE users SET active_family=NULL WHERE id=?", (user,))
+        audit(db, user, "member.left")
+        return state(db, cookie(req))

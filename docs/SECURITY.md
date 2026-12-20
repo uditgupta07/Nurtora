@@ -1,0 +1,31 @@
+# Safety, privacy and security review
+
+**Local demonstration only.** Use fictional accounts and fictional child profiles. The build is designed to run on a private computer. Keep it off shared networks and outside publicly synced directories. Do not enter a real child's name, measurements, condition, documents or emergency contacts.
+
+## Boundaries checked in code
+
+- Same-origin FastAPI requests, restricted hosts, cross-site write checks, 32 KiB input cap with one 6 MiB exception for the per-child document POST, typed validation, parameterised queries and rate limits. Server responses for API paths carry no-store. Admin access is independent of the family login.
+- Salted scrypt password storage, random expiring session credentials, HTTP-only cookies and revocation on reset. Set secure cookies only behind tested HTTPS. Follow the [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) for production hardening.
+- Membership, role, active family, expiry and ownership checked on the server. Caregivers get routine access and allergies, with optional emergency contact disclosure. Only owner and parent roles see growth, personal care notes, vaccination records and observations. Shared appointment notes and ordinary logs remain visible to the team. Keep sensitive notes in the observation journal.
+- Nora turns, memory entries and wellbeing check-ins are user-private within the selected family. Optional remote play planning transmits constrained tags. Read [AI-SAFETY.md](AI-SAFETY.md) for exact exclusions and known limits. Browser dictation and nonlocal speech can use external providers, subject to consent. No advertising or local model training.
+- The [Health folder](HEALTH.md) uses separate authenticated encryption for document fields and copies. The key is stored beside the database by default, so it cannot protect against someone who can read the entire directory. Configure protected independent key storage. Downloaded files and ZIP exports are plaintext.
+- Account export includes accessible family data and a consent journal. Health documents have a separate, parent-only export. Owner deletion cascades to the owned family. Shared contributions in other families can remain with the author removed. Existing downloads, printed copies, browser state on disconnected devices and earlier backups require separate handling. Demo sign-out removes access to that demo, while its database rows persist until cleanup.
+- Ended sessions are excluded from backups along with active sessions, login credentials for one-time challenges and unredeemed family invitations. The SQLite file as a whole, key files, calendar exports, printed reports and downloaded JSON are **not encrypted by this app**. Use an encrypted volume, file permissions and independent secret storage.
+
+## Google and email
+
+Local verification is a demonstration. It displays registration codes and may display a reset code on the recent signup device. The local terminal can receive reset codes. Never run this mode for real users. In SMTP mode use a dedicated TLS mail service and validate deliverability, abuse controls and recovery.
+
+For Google, register a Web client for your approved origin and export GOOGLE_CLIENT_ID to the API process. The UI loads Google's script only after user action on the signed-out page. The server binds a five-minute random challenge to an HTTP-only cookie, consumes it once, verifies the token with Google's library, checks the nonce and verified email, and uses the provider subject as the identity. A matching email alone cannot merge accounts. Google-only accounts cannot use local password recovery. Tests simulate verification. Validate a real client, revoked consent, browser privacy controls and provider outages before release. See [Google’s JavaScript integration](https://developers.google.com/identity/gsi/web/guides/display-button), [nonce field](https://developers.google.com/identity/gsi/web/reference/js-reference#nonce) and [token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+
+## India and future markets
+
+Legal review is required. Section 9 of India's Digital Personal Data Protection Act addresses parental consent, harmful processing, tracking and behavioural monitoring of children, and advertising directed at them. Counsel should assess how the proposed logs, derived summaries, AI personalisation and authorised caregiver access fit those provisions and any specific exceptions. [Official Act, section 9](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf#page=8)
+
+Rule 10 of the 2025 Rules addresses measures for verifying parental consent and checking adult identity. Rule 1 phases commencement. Confirm the applicable dates, amendments, exemptions, notice requirements, breach process and transfer conditions for the actual release. The checkbox and email or Google sign-in do not verify legal authority over a child. [Official Rules, English sections 1 and 10](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf#page=24)
+
+Before any live pilot, obtain legal and clinical review, implement scoped guardian assurance and withdrawal, clarify consent for non-parent caregivers, appoint a grievance contact, minimise per-purpose fields and establish processing agreements. Define and exercise subject requests, deletion propagation, retention limits and incident notifications. Review each additional market before activation, including child privacy, medical-device classification and professional practice rules.
+
+## Release blockers
+
+A managed encrypted data store with tested tenant policies, TLS, scoped staff identities with MFA, safe secret rotation, least-privilege logging, backup retention, independent security and accessibility audits, professional review of all safety paths and fully tested provider configurations remain open. The fictional Health folder accepts bounded image and PDF uploads. Do not enable real uploads before independent review of isolation, malware screening, storage, deletion and recovery. Nora has no upload capability. No compliance certification is implied.

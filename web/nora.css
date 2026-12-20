@@ -1,0 +1,476 @@
+.nrRoot,
+.nrRoot
+  :is(
+    .nrThread,
+    .nrReply,
+    .nrWelcome,
+    .nrComposer,
+    .nrHistory,
+    .nrRecent,
+    .nrFilter,
+    .nrAsk,
+    .nrDesktop,
+    .nrTitle > div
+  ) {
+  min-width: 0;
+}
+.nrRoot {
+  overflow-wrap: anywhere;
+}
+.nrTitle {
+  flex-wrap: wrap;
+}
+.nrTitle h1,
+.nrTitle p,
+.nrHistory h3,
+.nrThread p,
+.nrWelcome h2 {
+  margin: 0;
+}
+.nrTitle p {
+  margin-top: 5px;
+}
+.nrTitle .row {
+  gap: 6px;
+}
+.nrChip {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 10px 15px;
+  border-radius: 30px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.nrChip:hover,
+.nrRoot .iconBtn:hover,
+.nrRoot .iconBtn[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--green);
+}
+.nrMobile {
+  display: none;
+}
+.nrGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 27%);
+  gap: 20px;
+  align-items: start;
+}
+.nrThread.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: clamp(16px, 2.25vw, 30px);
+  min-height: clamp(545px, 70vh, 755px);
+}
+.nrWelcome,
+.nrBusy {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 16px 0 0;
+}
+.nrGlow {
+  width: 100px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--lav) 58%, var(--paper));
+  border-radius: 47% 53% 58% 42%/45% 55% 45% 55%;
+  margin-bottom: 20px;
+}
+.nrWelcome h2 {
+  line-height: 1.2;
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  text-wrap: balance;
+}
+.nrWelcome p {
+  font-size: 0.95rem;
+  line-height: 1.55;
+  margin-top: 8px;
+  text-wrap: balance;
+}
+.nrPrompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  width: 100%;
+  max-width: 630px;
+  margin-top: 26px;
+}
+.nrPrompts button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  line-height: 1.5;
+  font-size: 0.91rem;
+  text-align: left;
+  font-weight: 600;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+}
+.nrPrompts button:hover {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--mint) 30%, var(--paper));
+}
+.nrTone {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.nrTone0 {
+  background: #efe8fb;
+  color: #72509e;
+}
+.nrTone1 {
+  background: #e1f1e7;
+  color: #376753;
+}
+.nrTone2 {
+  background: #fff1cb;
+  color: #80581f;
+}
+.nrTone3 {
+  background: #ffe5d7;
+  color: #95513e;
+}
+.nrPrompts button > svg {
+  flex: none;
+  color: var(--muted);
+}
+.nrThread .nrComposer {
+  margin-top: auto;
+}
+.nrOptions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.nrOptions select {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  width: auto;
+  max-width: 65%;
+  font-weight: 600;
+  font-size: 0.84rem;
+  background-color: var(--paper);
+  padding: 8px 12px;
+  height: 40px;
+  color: var(--ink);
+}
+.nrAsk {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 17%, var(--paper));
+  border-radius: 19px;
+  gap: 5px;
+  padding: 10px;
+  background: var(--paper);
+  box-shadow: 0 3px 14px #16182d06;
+}
+.nrAsk:focus-within,
+.nrFilter:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.nrAsk textarea,
+.nrFilter input {
+  outline: none;
+  border: none;
+  background: transparent;
+  min-width: 0;
+  flex: 1;
+  width: 0;
+  padding: 6px;
+  color: var(--ink);
+  box-shadow: none;
+}
+.nrAsk textarea {
+  font-size: 1rem;
+  min-height: 52px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.nrAsk button {
+  flex: none;
+}
+.nrSend {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  width: 44px;
+  border-radius: 50%;
+  background: #7045a5;
+  color: white;
+}
+.nrSend:hover {
+  background: #553279;
+}
+.nrSend:disabled {
+  opacity: 0.52;
+}
+.nrFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  padding-top: 7px;
+}
+.nrFoot button,
+.nrFoot small {
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+.nrFoot button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  min-height: 32px;
+}
+.nrFoot a,
+.nrSources a {
+  color: var(--green);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.nrFoot a {
+  text-decoration: underline;
+}
+.nrNote {
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.nrNote svg {
+  flex: none;
+}
+.nrFilter {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 5px 11px;
+  gap: 4px;
+  color: var(--muted);
+}
+.nrFilter input {
+  font-size: 0.9rem;
+}
+.nrTabs {
+  display: flex;
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+.nrTabs button {
+  border-radius: 11px;
+  flex: 1;
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.nrTabs [aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 4px #112b2410;
+}
+.nrRecent {
+  max-height: 47vh;
+  overflow: auto;
+}
+.nrRecentItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+  line-height: 1.45;
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+.nrRecentItem:hover,
+.nrRecentItem[aria-current] {
+  background: var(--bg);
+}
+.nrRecentItem span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.nrRecentItem small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  margin-top: 5px;
+  font-weight: 500;
+}
+.nrReply {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+  scroll-margin: 80px 0;
+}
+.nrReply .nrQuestion,
+.nrBusy .nrQuestion {
+  background: var(--lav);
+  padding: 12px 17px;
+  border-radius: 18px 18px 4px 18px;
+  align-self: flex-end;
+  max-width: 90%;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.nrBusy {
+  gap: 20px;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.nrLabel,
+.nrTools {
+  width: 100%;
+}
+.nrText {
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+.nrVerdict {
+  background: var(--mint);
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+.nrText.urgent,
+.nrText.restricted {
+  padding: 15px;
+  border-radius: 13px;
+  background: var(--peach);
+  font-weight: 600;
+}
+.nrSources {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  flex-direction: column;
+}
+.nrSources a {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  display: block;
+  padding: 4px 0;
+}
+.nrSources a svg {
+  vertical-align: middle;
+}
+.nrSources a:hover {
+  text-decoration: underline;
+}
+.nrTools {
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.nrTools .row {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.nrTools .link {
+  font-size: 0.87rem;
+  min-height: 38px;
+}
+
+@media (max-width: 980px) {
+  .nrGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nrMobile {
+    display: block;
+  }
+  .nrDesktop {
+    display: none;
+  }
+}
+@media (max-width: 630px) {
+  .nrTitle {
+    gap: 12px;
+  }
+  .nrTitle > .row {
+    gap: 2px;
+  }
+  .nrTitle .nrChip {
+    font-size: 0.79rem;
+    padding: 8px 11px;
+  }
+  .nrThread.panel {
+    min-height: auto;
+    gap: 18px;
+  }
+  .nrWelcome {
+    padding-top: 6px;
+  }
+  .nrGlow {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 14px;
+  }
+  .nrGlow svg {
+    width: 51px;
+    height: 51px;
+  }
+  .nrWelcome p {
+    font-size: 0.86rem;
+  }
+  .nrPrompts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .nrPrompts button {
+    padding: 8px 11px;
+    font-size: 0.84rem;
+    gap: 9px;
+  }
+  .nrTone {
+    width: 32px;
+    height: 32px;
+  }
+  .nrOptions select {
+    padding: 7px;
+    font-size: 0.78rem;
+    max-width: 60%;
+  }
+  .nrAsk {
+    padding: 7px;
+    gap: 1px;
+  }
+  .nrAsk textarea {
+    resize: none;
+    padding-left: 5px;
+  }
+  .nrFoot {
+    padding-top: 4px;
+  }
+}

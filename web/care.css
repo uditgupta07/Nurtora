@@ -1,0 +1,132 @@
+.wrap,
+.pills {
+  flex-wrap: wrap;
+}
+.pills,
+.week,
+.bars {
+  display: flex;
+  gap: 8px;
+}
+.pills button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-height: 40px;
+  padding: 6px 14px;
+  font-weight: 710;
+  font-size: 0.82rem;
+}
+.pills button[aria-pressed="true"],
+.week button[aria-pressed="true"],
+.metrics button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--green);
+}
+.week button {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  place-content: center;
+  border-radius: 15px;
+  padding: 13px 0;
+}
+.week button b {
+  font-size: 1.1rem;
+}
+.week i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.week .event {
+  background: var(--green);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.metrics button {
+  background: var(--bg);
+  padding: 15px 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.bars {
+  align-items: flex-end;
+  min-height: 185px;
+  overflow: auto;
+  gap: 5px;
+}
+.bars button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 21px;
+  font-size: 0.78rem;
+}
+.bars button i {
+  width: 80%;
+  max-width: 50px;
+  background: #7dad91;
+  border-radius: 7px 7px 3px 3px;
+}
+.bars button[aria-pressed="true"] i,
+.bars button:hover i {
+  background: #376552;
+}
+.bars span {
+  min-height: 18px;
+}
+.stack .panel > .linkRow:first-child {
+  padding-top: 5px;
+}
+@media (max-width: 610px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .week {
+    gap: 0;
+  }
+  .week small {
+    font-size: 0.67rem;
+  }
+  .week button b {
+    font-size: 0.94rem;
+  }
+  .week svg {
+    width: 19px;
+  }
+  .bars small {
+    font-size: 0.6rem;
+  }
+  .bars button {
+    min-width: 32px;
+  }
+}
+.sleepLive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 19px;
+  background: var(--lav);
+  border-radius: 18px;
+  margin: 14px 0;
+}
+.sleepLive small {
+  display: block;
+  margin-top: 4px;
+}
+.sleepLive .row:last-child {
+  gap: 15px;
+}

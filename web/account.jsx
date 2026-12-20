@@ -1,0 +1,679 @@
+import { useState, useEffect, useRef } from "react";
+import { api } from "./model.mjs";
+import {
+  ArrowRight,
+  ArrowLeft,
+  LockKeyhole,
+  UserPlus,
+  Settings,
+  LogOut,
+  ChevronRight,
+} from "lucide-react";
+import {
+  Brand,
+  Modal,
+  Field,
+  Avatar,
+  LinkRow,
+  Pending,
+  Toggle,
+  Head,
+} from "./ui";
+import { ageLabel, monthsOld } from "./model.mjs";
+
+function GoogleSignIn({ mutate }) {
+  const [enabled, setEnabled] = useState(false),
+    [ready, setReady] = useState(false),
+    [retry, setRetry] = useState(false);
+  const target = useRef(null);
+  useEffect(() => {
+    api("auth/options")
+      .then((r) => setEnabled(r.google))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    let stopped = false;
+    const script = document.createElement("script");
+    async function initialize() {
+      const challenge = await mutate("auth/google/start", {});
+      if (stopped) return;
+      if (!challenge || !window.google?.accounts?.id) {
+        setRetry(true);
+        return;
+      }
+      const identity = window.google.accounts.id;
+      identity.initialize({
+        client_id: challenge.clientId,
+        nonce: challenge.nonce,
+        auto_select: false,
+        callback: async ({ credential }) => {
+          if (stopped) return;
+          const result = await mutate("auth/google", {
+            credential,
+            nonce: challenge.nonce,
+            consent: true,
+          });
+          if (result) window.location.replace("/");
+          else setRetry(true);
+        },
+      });
+      identity.renderButton(target.current, {
+        theme: "outline",
+        size: "large",
+      });
+    }
+    if (window.google?.accounts?.id) initialize();
+    else {
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = initialize;
+      script.onerror = () => setRetry(true);
+      document.head.appendChild(script);
+    }
+    return () => {
+      stopped = true;
+      script.remove();
+    };
+  }, [ready]);
+  if (!enabled) return null;
+  return (
+    <details>
+      <summary>Use Google sign-in</summary>
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={ready}
+          onChange={(e) => {
+            setReady(e.target.checked);
+            setRetry(false);
+          }}
+        />
+        <small>
+          I’m an adult parent or legal guardian. I consent to storing my account
+          and family records for care planning and loading Google sign-in. I can
+          delete my data in Settings.
+        </small>
+      </label>
+      {ready &&
+        (retry ? (
+          <button
+            className="link"
+            onClick={() => {
+              setReady(false);
+              setRetry(false);
+            }}
+          >
+            Sign-in unavailable. Start again
+          </button>
+        ) : (
+          <div ref={target} style={{ marginTop: 12 }} />
+        ))}
+    </details>
+  );
+}
+export function Auth({ mutate, initial = "login" }) {
+  const [mode, setMode] = useState(initial),
+    [email, setEmail] = useState(""),
+    [preview, setPreview] = useState(null),
+    [busy, setBusy] = useState(false);
+  const verify = mode === "verify" || mode === "reset";
+  const labels = {
+    login: "Sign in",
+    register: "Create account",
+    forgot: "Get reset code",
+    reset: "Set new password",
+    verify: "Verify email",
+  };
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    let data = Object.fromEntries(new FormData(e.currentTarget));
+    if (data.consent) data.consent = true;
+    let r = await mutate(mode, { ...data, email });
+    setBusy(false);
+    if (r?.delivery) {
+      setPreview(r);
+      setMode(mode === "forgot" ? "reset" : "verify");
+    }
+  }
+  return (
+    <div className="auth">
+      <div className="authArt">
+        <Brand />
+        <p>
+          Growing together,
+          <br />
+          one day at a time.
+        </p>
+        <img src="/family.webp" alt="" />
+      </div>
+      <div className="authBody stack">
+        <div className="mobile authMast">
+          <Brand />
+          <img src="/family.webp" alt="" />
+        </div>
+        <h1>{labels[mode]}</h1>
+        <form className="stack" key={mode} onSubmit={submit}>
+          {mode === "register" && (
+            <Field
+              name="name"
+              autoComplete="given-name"
+              label="Preferred name"
+              maxLength={64}
+              required
+            />
+          )}
+          {!verify ? (
+            <Field
+              type="email"
+              label="Email address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          ) : (
+            <>
+              <p>
+                {preview?.delivery === "local"
+                  ? preview.code
+                    ? "Local demo inbox · " + preview.code + " (no email sent)"
+                    : "Local mode · Check the server terminal for a code if this account exists."
+                  : "Check your inbox for a code."}
+              </p>
+              <Field
+                label={"Code for " + email}
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                minLength={6}
+                required
+              />
+            </>
+          )}
+          {!["forgot", "verify"].includes(mode) && (
+            <Field
+              name="password"
+              label={mode === "login" ? "Password" : "Password · 8+ characters"}
+              type="password"
+              minLength={8}
+              maxLength={256}
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              required
+            />
+          )}
+          {mode === "register" && (
+            <label className="row">
+              <input type="checkbox" name="consent" required />
+              <small>
+                I’m an adult parent or legal guardian and consent to local
+                storage of my account, child profiles and logs for care
+                planning. I can export or delete them in Settings.
+              </small>
+            </label>
+          )}
+          <button disabled={busy} className="btn">
+            {busy ? "One moment…" : labels[mode]}
+            <ArrowRight size={17} />
+          </button>
+        </form>
+        {mode === "login" ? (
+          <div className="between">
+            <button className="link" onClick={() => setMode("register")}>
+              Create account
+            </button>
+            <button className="link" onClick={() => setMode("forgot")}>
+              Forgot password?
+            </button>
+          </div>
+        ) : (
+          <button className="link" onClick={() => setMode("login")}>
+            <ArrowLeft size={15} />
+            Back to sign in
+          </button>
+        )}
+        {mode === "login" && <GoogleSignIn mutate={mutate} />}
+        <Pending className="btn secondary" onClick={() => mutate("demo", {})}>
+          Explore demo family
+        </Pending>
+        <small>
+          Local preview · Use fictional data only. For emergencies in India,
+          call <a href="tel:112">112</a>.
+        </small>
+      </div>
+    </div>
+  );
+}
+export function Preferences({ ctx, onDone, setup = false }) {
+  const { user } = ctx.state,
+    p = user.preferences;
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        let { name, ...preferences } = Object.fromEntries(
+          new FormData(e.currentTarget),
+        );
+        preferences.time = Number(preferences.time);
+        if (await ctx.mutate("user", { name, preferences }, "PATCH")) onDone();
+      }}
+    >
+      <Field
+        label="Preferred name"
+        name="name"
+        defaultValue={user.name}
+        required
+        maxLength={64}
+      />
+      <div className="pair">
+        <Field
+          label="Nora’s language"
+          name="language"
+          options={["English", "Hindi", "Hinglish"]}
+          defaultValue={p.language}
+        />
+        <Field
+          label="Time for play (min/day)"
+          name="time"
+          type="number"
+          min={1}
+          max={180}
+          defaultValue={p.time || 15}
+        />
+      </div>
+      <div className="pair">
+        <Field
+          label="Country"
+          name="country"
+          defaultValue={p.country || "India"}
+        />
+        <Field label="Region" name="region" defaultValue={p.region} />
+      </div>
+      <Field
+        label="Budget"
+        name="budget"
+        options={["Flexible", "Budget-friendly"]}
+        defaultValue={p.budget}
+      />
+      <Field
+        label="Family & support"
+        name="family"
+        defaultValue={p.family}
+        placeholder="Who shares care?"
+      />
+      <Field
+        label="Parenting goals and preferences"
+        name="goals"
+        defaultValue={p.goals}
+        placeholder="What would make life easier?"
+      />
+      <button className="btn">{setup ? "Continue" : "Save preferences"}</button>
+    </form>
+  );
+}
+export function Profile({ ctx, person, onDone }) {
+  const p = person?.profile || {};
+  const [busy, set] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    set(true);
+    let { name, dob, ...profile } = Object.fromEntries(
+      new FormData(e.currentTarget),
+    );
+    profile.shareEmergency = profile.shareEmergency === "on";
+    profile.allergies = profile.allergies
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const r = await ctx.mutate(
+      "children" + (person ? "/" + person.id : ""),
+      { name, dob, profile },
+      person ? "PATCH" : "POST",
+    );
+    set(false);
+    if (r) {
+      ctx.select(person?.id || r.children.at(-1).id);
+      onDone();
+    }
+  }
+  return (
+    <form onSubmit={submit} className="stack">
+      <div className="pair">
+        <Field
+          label="Nickname"
+          name="name"
+          defaultValue={person?.name}
+          maxLength={64}
+          required
+        />
+        <Field
+          label="Date of birth"
+          type="date"
+          max={ctx.today}
+          name="dob"
+          defaultValue={person?.dob}
+          required
+        />
+      </div>
+      <Field
+        label="Food preference"
+        options={["Vegetarian", "Non-vegetarian", "Vegan"]}
+        name="diet"
+        defaultValue={p.diet}
+      />
+      <Field
+        label="Known allergies (comma-separated)"
+        name="allergies"
+        placeholder="e.g. Milk, peanuts"
+        defaultValue={p.allergies?.join(", ")}
+      />
+      <Field
+        label="Dietary restrictions"
+        name="restrictions"
+        defaultValue={p.restrictions}
+      />
+      <details>
+        <summary>More about your child (optional)</summary>
+        <div className="stack">
+          {Object.entries({
+            foods: "Foods they enjoy",
+            interests: "Interests",
+            sleep: "Sleep routine",
+            stage: "Current skills",
+            languages: "Home languages",
+            medical: "Care notes for parents",
+            emergency: "Emergency contact",
+          }).map(([k, label]) => (
+            <Field key={k} name={k} label={label} defaultValue={p[k]} />
+          ))}
+          <label className="row">
+            <input
+              type="checkbox"
+              name="shareEmergency"
+              defaultChecked={p.shareEmergency === true}
+            />
+            <small>
+              Also show this contact to caregivers. Viewers cannot see it.
+            </small>
+          </label>
+        </div>
+      </details>
+      <small>
+        This local preview is for fictional profiles only. Use Health to record
+        measurements.
+      </small>
+      <button className="btn" disabled={busy}>
+        {person ? "Save profile" : "Add child"}
+      </button>
+      {person && ctx.owner && (
+        <button
+          type="button"
+          className="link danger"
+          onClick={async () => {
+            if (
+              confirm(
+                "Delete this child and all associated records permanently?",
+              ) &&
+              (await ctx.mutate("children/" + person.id, {}, "DELETE"))
+            )
+              onDone();
+          }}
+        >
+          Delete child profile
+        </button>
+      )}
+    </form>
+  );
+}
+export function Join({ ctx }) {
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (
+          await ctx.mutate("join", { code: e.currentTarget.code.value.trim() })
+        )
+          ctx.go("Home");
+      }}
+    >
+      <Field label="One-time family invitation" name="code" required />
+      <button className="btn">Join family</button>
+    </form>
+  );
+}
+export function Onboard(ctx) {
+  const [step, set] = useState(ctx.parent ? 0 : 2);
+  const heading = useRef(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+  return (
+    <main className="onboard stack">
+      <Brand />
+      <section className="panel stack">
+        <div className="between wrap">
+          <small>Welcome, {ctx.state.user.name}</small>
+          {step < 2 && <small>Step {step + 1} of 2</small>}
+        </div>
+        {step < 2 && (
+          <div className="track" aria-hidden="true">
+            <i style={{ width: step === 0 ? "50%" : "100%" }} />
+          </div>
+        )}
+        <h1 tabIndex={-1} ref={heading}>
+          {
+            ["What works for you?", "Meet your little one", "Family access"][
+              step
+            ]
+          }
+        </h1>
+        {step === 0 ? (
+          <>
+            <Preferences ctx={ctx} onDone={() => set(1)} setup />
+            <div className="between">
+              <button className="link" onClick={() => set(1)}>
+                Skip for now
+              </button>
+              <button className="link" onClick={() => set(2)}>
+                Use an invite
+              </button>
+            </div>
+          </>
+        ) : step === 1 ? (
+          <Profile ctx={ctx} onDone={() => ctx.go("Home")} />
+        ) : ctx.owner ? (
+          <Join ctx={ctx} />
+        ) : (
+          <>
+            <p>Ask a parent to create a child profile first.</p>
+            <button className="btn" onClick={() => ctx.mutate("leave", {})}>
+              Leave family
+            </button>
+          </>
+        )}
+        {step !== 0 && ctx.parent && (
+          <button className="link" onClick={() => set(0)}>
+            Back
+          </button>
+        )}
+      </section>
+      <button className="link" onClick={() => ctx.logout()}>
+        Sign out
+      </button>
+    </main>
+  );
+}
+export function Switcher(ctx) {
+  const [edit, set] = useState(null);
+  return (
+    <Modal
+      title={edit ? (edit.id ? "Edit profile" : "Add child") : "Your family"}
+      onClose={ctx.close}
+    >
+      {edit ? (
+        <Profile ctx={ctx} onDone={ctx.close} person={edit.id ? edit : null} />
+      ) : (
+        <>
+          {ctx.state.children.map((c) => (
+            <div className="row" key={c.id}>
+              <button
+                className="linkRow grow"
+                onClick={() => {
+                  ctx.select(c.id);
+                  ctx.go("Home");
+                }}
+              >
+                <Avatar person={c} demo={ctx.state.user.demo} />
+                <span>
+                  <b>{c.name}</b>
+                  <small>
+                    {ageLabel(monthsOld(c.dob, ctx.today))} old{" "}
+                    {ctx.child.id === c.id ? " · Selected" : ""}
+                  </small>
+                </span>
+              </button>
+              {ctx.parent && (
+                <button className="link" onClick={() => set(c)}>
+                  Edit
+                </button>
+              )}
+            </div>
+          ))}
+          {ctx.parent && (
+            <LinkRow
+              icon={UserPlus}
+              title="Add child"
+              onClick={() => set({})}
+            />
+          )}
+          <LinkRow
+            icon={Settings}
+            title="Account & settings"
+            onClick={() => ctx.go("Settings")}
+          />
+          {ctx.state.user.demo && (
+            <p className="muted">
+              This is a fictional family. Signing out ends access to this demo.
+              Enter only synthetic details.
+            </p>
+          )}
+          <LinkRow
+            icon={LogOut}
+            title={
+              ctx.state.user.demo ? "Sign in or create account" : "Sign out"
+            }
+            onClick={() => ctx.logout()}
+          />
+        </>
+      )}
+    </Modal>
+  );
+}
+export function SettingsPage(ctx) {
+  const {
+      state: { user },
+      prefs,
+      go,
+      logout,
+    } = ctx,
+    p = user.preferences;
+  return (
+    <>
+      <Head title="Settings" sub="Your account and privacy controls" />
+      <div className="pair topAlign">
+        <div className="panel stack">
+          <h2>Parent profile</h2>
+          <small>{user.demo ? "Fictional demo family" : user.email}</small>
+          <Preferences
+            ctx={ctx}
+            onDone={() => ctx.toast("Preferences saved")}
+          />
+        </div>
+        <div className="stack">
+          <div className="panel stack">
+            <h2>Appearance</h2>
+            {Object.entries({
+              dark: "Dark mode",
+              large: "Larger text",
+              reduce: "Reduce motion",
+            }).map(([k, label]) => (
+              <Toggle
+                key={k}
+                label={label}
+                on={p[k]}
+                onChange={(v) => prefs({ [k]: v })}
+              />
+            ))}
+          </div>
+          <div className="panel stack">
+            <h2>Data & consent</h2>
+            <p>
+              The local server stores family details and care logs until
+              deleted. Control who sees shared care in Family. Use fictional
+              data only.
+            </p>
+            <Toggle
+              label="Let Nora use my history & memory"
+              on={p.memoryEnabled}
+              onChange={(v) => prefs({ memoryEnabled: v })}
+            />
+            <Toggle
+              label="Allow optional AI play suggestions"
+              on={p.allowRemote}
+              onChange={(v) => prefs({ allowRemote: v })}
+            />
+            <small>
+              If a provider is configured, eligible play requests can send
+              general activity tags to OpenAI. Health responses stay local. Turn
+              off access here to withdraw it.
+            </small>
+            <button className="link" onClick={() => go("Ask AI")}>
+              Manage chats & memories <ChevronRight size={16} />
+            </button>
+            <a className="link" href="/api/export" download>
+              Export my data (JSON)
+            </a>
+            {ctx.parent && (
+              <small>
+                Health documents are separate.{" "}
+                <button
+                  className="link"
+                  onClick={() => go("Health", "documents")}
+                >
+                  Open health documents
+                </button>
+              </small>
+            )}
+            <LinkRow
+              icon={LockKeyhole}
+              title="Subscription"
+              onClick={() => go("Subscription")}
+            />
+            <button className="btn secondary" onClick={() => logout()}>
+              {user.demo ? "Sign in or create account" : "Sign out"}
+            </button>
+            <button
+              className="link danger"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Withdraw consent and permanently delete your account and all data in the family you own? Shared entries in other families may remain.",
+                  )
+                )
+                  logout(true);
+              }}
+            >
+              Withdraw consent & delete account
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

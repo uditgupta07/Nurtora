@@ -1,0 +1,72 @@
+# Nurtora
+
+**Growing together, one day at a time.**
+
+Nurtora is an India-first parenting companion. This repository contains an interactive, local demonstration for adult caregivers. The most complete path covers ages 6–12 months. Use fictional details only. The recipes, health content and translations await independent professional review. The app cannot provide medical care.
+
+## Open this Windows workspace
+
+Double-click **[Start Nurtora.cmd](Start%20Nurtora.cmd)**. The packaged preview includes the web build. For a new source checkout, build the client and install Python dependencies using the portable setup below. Keep the terminal open. If the tab doesn't open automatically, visit [the dashboard](http://127.0.0.1:8000/). Stop the server with Ctrl+C. It binds to this computer only.
+
+The first visit sets up an isolated fictional family. Return in the same browser to keep the session. **Demo → Sign in or create account** ends that demo session. Choose **Create account** for a separate persisted workspace. The local inbox shows a verification code on screen. No email or payment is sent in default mode. Treat the demo database as disposable.
+
+## Five-minute walkthrough
+
+1. Start on Home with Ananya and eight-month-old Mira. Tap **What can I do now?** or turn on **Low energy day**. Mark a routine item complete.
+2. Open **Sleep**. Start a timer or enter a finished nap. Check the live timer in Family. End it after a minute to log the duration.
+3. In Nutrition, swap lunch, then return Home. Edit the child's allergies from the avatar to see linked suggestions update. Try a pantry search with rice and moong dal.
+4. In Development, open an activity, log playtime and inspect the report. In Calendar, copy the routine to an empty date or download upcoming plans.
+5. Ask Nora “What can we play today?” Then check the claim “Honey is safe for babies” in Myth checker. Look at the linked evidence and family explanation before choosing to share.
+6. Invite a caregiver from Family. By default the page shares only the selected child. You can explicitly choose all current and future children. Use another browser profile with a separate test account to redeem the code. Record a handover, then revoke access from the owner account.
+7. Open Health, enter a measurement and inspect the chart. Save a fictional sample in **Documents**. Try Print / PDF for a visit summary, then download the separate document folder. See the [Health walkthrough and key recovery notes](docs/HEALTH.md).
+8. Open Settings to change accessibility preferences, export a JSON copy or delete the account. On a phone the top-left menu holds secondary pages. The five main tabs stay at the bottom.
+
+## Portable setup
+
+For a fresh Git clone, see [SETUP.md](SETUP.md). The [project context](PROJECT_CONTEXT.md) and [development workflow](AGENTS.md) explain how to continue work and synchronize the private repository.
+
+Use Python 3.12 and Node 24 with npm. If the archive includes `web/out`, the frontend build commands are optional for a first preview. From the project directory in PowerShell run the following.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Set-Location web
+npm ci
+npm run build
+Set-Location ..
+.\.venv\Scripts\python.exe launch.py
+```
+
+On macOS or Linux use `python3.12 -m venv .venv` and `.venv/bin/python`. The API runs independently with `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000 --no-access-log`. For frontend changes keep it running and use `npm run dev` in web. Open [Next development mode](http://127.0.0.1:3000) and rebuild before using the launcher again. Use the same hostname for the whole session.
+
+The SQLite database and local admin key are created under `.local/`. Open the separate [admin console](http://127.0.0.1:8000/api/admin) and use the contents of `.local/admin-token` on this computer. Keep this credential private. See [API documentation](docs/API.md) and [interactive endpoints](http://127.0.0.1:8000/api/docs). The **Recipes** tab manages exact recipe versions. See the [review and withdrawal guide](docs/REVIEW.md) before changing the catalogue. Free-text editorial drafts stay separate from planner content.
+
+## Verify
+
+Run from the project root with the Python environment activated. Use a new private test database and default local services. Browser checks create synthetic families and delete the temporary registration they create.
+
+```powershell
+python -m unittest discover -v
+Set-Location web
+npm test
+npm run build
+```
+
+Start the server in another terminal. For the optional browser suite install Playwright locally in web with `npm install --no-save --package-lock=false playwright`, run `npx playwright install chromium --only-shell`, then run `node tests/browser.cjs` followed by `node tests/family.cjs`, `node tests/health.cjs` and `node tests/usability.cjs`. Set NURTORA_TEST_URL only for a different loopback port. This workspace already has a separate test runtime in the parent work directory.
+
+## Integrations and scope
+
+- Nora uses local retrieval, authored answers, deterministic boundaries and source links. Optional OpenAI-assisted play selection requires server configuration, an admin flag and parent consent. It cannot generate free-form medical answers.
+- Google Identity Services is hidden unless configured. SMTP is optional. Apple sign-in, phone codes, camera recognition and push delivery remain open.
+- Expert bookings and subscription changes are persistent simulations. They do not reserve a real professional, start video or collect money.
+- The browser stores public offline content only. Care records require the local server. The SQLite file is unencrypted overall. Health document copies and their labels use a separate encryption key. The default is `.local/nurtora.sqlite.documents.key`. Preserve it separately from backups. Downloads are unencrypted. Do not expose this build to the internet or use it with real child data.
+
+## Project map
+
+- [Phase report and next work](PROGRESS.md) · [Feature tracker](docs/TRACKER.md)
+- [Product requirements and roadmap](docs/PRODUCT.md) · [Design system](docs/DESIGN.md) · [Original illustrations and generation prompts](docs/ART.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [Configuration example](.env.example)
+- [AI safety evaluation](docs/AI-SAFETY.md) · [Content and references](docs/CONTENT.md) · [Commercial simulations](docs/COMMERCIAL.md)
+- [Security and privacy](docs/SECURITY.md) · [Deployment, costs and recovery](docs/DEPLOYMENT.md)
+- [Desktop preview](docs/dashboard.png) · [Phone preview](docs/mobile.png) · [Recipe release workflow](docs/REVIEW.md)
+- [Web source](web/) · [Server source](server/) · [SQL migrations](server/migrations/) · [Browser checks](web/tests/browser.cjs)

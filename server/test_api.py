@@ -1,0 +1,733 @@
+"""Run from repository root with python -m unittest server.test_api."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from .app import create_app
+from .cleanup import cleanup
+from .storage import digest, session, uid
+
+
+class TestWorkspace(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        environment = patch.dict(
+            os.environ,
+            NURTORA_MAIL="local",
+            NURTORA_SECURE_COOKIE="0",
+            NORA_PROVIDER="local",
+            NURTORA_REVIEWER_TOKEN="",
+            NURTORA_REVIEWER_NAME="",
+            NURTORA_RECIPE_MODE="demo",
+        )
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.path = Path(folder.name) / "families.db"
+        self.admin = uid()
+        self.headers = {"authorization": "Bearer " + self.admin}
+        self.app = create_app(self.path, self.admin)
+        self.c = self.client()
+
+    def client(self):
+        c = TestClient(self.app)
+        self.addCleanup(c.close)
+        return c
+
+    def ok(self, response):
+        self.assertEqual(200, response.status_code, response.text[:300])
+        return response.json()
+
+    def demo(self, client=None):
+        return self.ok((client or self.c).post("/api/demo", json={}))
+
+    def test_install_routine_is_atomic_and_family_scoped(self):
+        user = self.demo()
+        child = user["children"][0]["id"]
+        data = {
+            "day": "2032-10-05",
+            "childId": child,
+            "items": [
+                {
+                    "title": "Lunch",
+                    "time": "13:00",
+                    "mealSlot": "Lunch",
+                    "subtitle": "old idea",
+                },
+                {"title": "Play", "time": "29:70"},
+            ],
+        }
+        url = "/api/routines"
+        self.assertEqual(422, self.c.post(url, json=data).status_code)
+        data["items"][1]["time"] = "16:30"
+        other = self.client()
+        self.demo(other)
+        self.assertEqual(404, other.post(url, json=data).status_code)
+        rows = self.ok(self.c.post(url, json=data))["records"]
+        saved = [r for r in rows if r["at"].startswith(data["day"])]
+        self.assertEqual(len(saved), 2)
+        self.assertTrue(all(not r["data"]["done"] for r in saved))
+        self.assertEqual(saved[-1]["data"]["subtitle"], "")
+        self.assertEqual(self.c.post(url, json=data).status_code, 409)
+
+    @patch.dict(os.environ, GOOGLE_CLIENT_ID="unit-test.apps.googleusercontent.com")
+    @patch("server.google_login.verified_token")
+    def test_google_nonce_identity_and_email_collision(self, verify):
+        path = "/api/auth/google"
+
+        def challenge():
+            challenge = self.ok(self.c.post(path + "/start", json={}))
+            verify.return_value = dict(
+                email="testing@example.invalid",
+                sub="one",
+                given_name="Test",
+                email_verified=True,
+                nonce=challenge["nonce"],
+            )
+            return dict(
+                nonce=challenge["nonce"], credential="synthetic-token", consent=True
+            )
+
+        data = challenge()
+        self.assertEqual(self.client().post(path, json=data).status_code, 401)
+        user = self.ok(self.c.post(path, json=data))["user"]
+        self.assertEqual(user["name"], "Test")
+        self.assertEqual(self.c.post(path, json=data).status_code, 401)
+        self.ok(self.c.post("/api/logout", json={}))
+        self.assertEqual(
+            self.c.post(
+                "/api/login", json=dict(email=user["email"], password="not-password")
+            ).status_code,
+            401,
+        )
+        data = challenge()
+        verify.return_value["sub"] = "different"
+        self.assertEqual(self.c.post(path, json=data).status_code, 409)
+        data = challenge()
+        verify.return_value["nonce"] = "wrong"
+        self.assertEqual(self.c.post(path, json=data).status_code, 401)
+        self.assertEqual(
+            self.ok(self.c.post(path, json=challenge()))["user"]["id"], user["id"]
+        )
+        self.ok(self.c.delete("/api/account"))
+
+    def test_demo_persists_after_reopening_database(self):
+        s = self.demo()
+        self.assertTrue(s["user"]["demo"])
+        self.assertEqual("Mira", s["children"][0]["name"])
+        routines = [r for r in s["records"] if r["kind"] == "task"]
+        self.assertEqual(2, sum(r["data"]["done"] for r in routines))
+        target = routines[0]
+        update = self.c.patch(
+            "/api/records/" + target["id"], json={"data": {"done": True}}
+        )
+        self.ok(update)
+        with TestClient(create_app(self.path, self.admin)) as c:
+            c.cookies.update(self.c.cookies)
+            loaded = self.ok(c.get("/api/state"))
+        restored = next(r for r in loaded["records"] if r["id"] == target["id"])
+        self.assertTrue(restored["data"]["done"])
+        self.assertEqual(target["data"]["icon"], restored["data"]["icon"])
+        with session(self.path) as db:
+            self.assertEqual([], db.execute("PRAGMA foreign_key_check").fetchall())
+            self.assertEqual("ok", db.execute("PRAGMA integrity_check").fetchone()[0])
+
+    def test_registration_login_reset_revoke_export_and_delete(self):
+        c = self.c
+        email = "parent@example.invalid"
+        creds = {"email": email, "password": "a private passphrase"}
+        registration = dict(creds, name="Tara", consent=True)
+        self.assertEqual(
+            422,
+            c.post("/api/register", json=dict(registration, consent=False)).status_code,
+        )
+        code = self.ok(c.post("/api/register", json=registration))["code"]
+        self.assertEqual(401, c.post("/api/login", json=creds).status_code)
+        response = c.post("/api/verify", json={"email": email, "code": code})
+        self.assertEqual([], self.ok(response)["children"])
+        self.assertIn("HttpOnly", response.headers["set-cookie"])
+        self.assertIn("samesite=strict", response.headers["set-cookie"].lower())
+        self.assertEqual(
+            400, c.post("/api/verify", json={"email": email, "code": code}).status_code
+        )
+        other = self.client()
+        self.ok(other.post("/api/login", json=creds))
+        self.ok(c.post("/api/logout"))
+        self.assertEqual(401, c.get("/api/state").status_code)
+        with patch("builtins.print"):
+            self.assertNotIn(
+                "code", self.ok(other.post("/api/forgot", json={"email": email}))
+            )
+        code = self.ok(c.post("/api/forgot", json={"email": email}))["code"]
+        self.ok(
+            c.post(
+                "/api/reset",
+                json={"email": email, "code": code, "password": "Reset passphrase"},
+            )
+        )
+        self.assertEqual(401, other.get("/api/state").status_code)
+        self.assertEqual(401, other.post("/api/login", json=creds).status_code)
+        self.ok(c.patch("/api/user", json={"preferences": {"memoryEnabled": True}}))
+        exported = self.ok(c.get("/api/export"))
+        self.assertNotIn("password", exported["user"])
+        self.assertEqual(2, len(exported["consent"]))
+        self.ok(c.delete("/api/account"))
+        self.assertEqual(401, c.get("/api/state").status_code)
+        with session(self.path) as db:
+            for table in ("users", "sessions", "families", "members", "consent_events"):
+                self.assertEqual(
+                    0, db.execute("SELECT count(*) FROM " + table).fetchone()[0]
+                )
+
+    def test_profile_and_validation(self):
+        c = self.c
+        self.demo()
+        child = {
+            "name": "Ira",
+            "dob": "2025-10-20",
+            "profile": {"allergies": ["Egg", "egg"], "diet": "Vegetarian"},
+        }
+        saved = self.ok(c.post("/api/children", json=child))["children"][-1]
+        self.assertEqual(["Egg"], saved["profile"]["allergies"])
+        route = "/api/children/" + saved["id"]
+        updated = self.ok(c.patch(route, json={"name": "Isha"}))["children"][-1]
+        self.assertEqual("Isha", updated["name"])
+        self.assertEqual(saved["profile"], updated["profile"])
+        self.assertEqual(422, c.patch(route, json={"dob": "2090-12-31"}).status_code)
+        event = {
+            "childId": saved["id"],
+            "kind": "sleep",
+            "title": "Morning nap",
+            "data": {"minutes": 60},
+        }
+        for data in (
+            {"note": {"nested": "bad"}},
+            {"items": "wrong type"},
+            {"icon": "name"},
+            {"done": "yes"},
+        ):
+            self.assertEqual(
+                422, c.post("/api/records", json=dict(event, data=data)).status_code
+            )
+        for payload in (
+            dict(event, at="2025-02-29T08:00"),
+            dict(event, kind="other"),
+            dict(event, title=" "),
+            dict(event, data={"minutes": -1}),
+        ):
+            self.assertEqual(422, c.post("/api/records", json=payload).status_code)
+        self.ok(c.post("/api/records", json=event))
+        remaining = self.ok(c.delete(route))
+        self.assertEqual(1, len(remaining["children"]))
+        self.assertFalse(any(r["childId"] == saved["id"] for r in remaining["records"]))
+
+    def test_plan_trial_coupon_history_and_cleanup(self):
+        self.demo()
+        trial = {
+            "plan": "Premium",
+            "cycle": "annual",
+            "trial": True,
+            "coupon": "grow20",
+        }
+        data = self.ok(self.c.post("/api/subscription", json=trial))["subscription"]
+        self.assertTrue(data["trialEnds"])
+        self.assertEqual("GROW20", data["history"][0]["coupon"])
+        self.assertEqual(409, self.c.post("/api/subscription", json=trial).status_code)
+        with session(self.path) as db:
+            db.execute("UPDATE subscriptions SET trialEnds='2000-01-01'")
+        self.assertEqual(
+            "Free", self.ok(self.c.get("/api/state"))["subscription"]["plan"]
+        )
+        self.assertEqual(0, cleanup(self.path, 0, True))
+        self.ok(self.c.post("/api/logout"))
+        self.assertEqual(1, cleanup(self.path, 0))
+        self.assertEqual(1, cleanup(self.path, 0, True))
+        self.assertEqual(0, cleanup(self.path, 0))
+
+    def test_sleep_timer_and_emergency_visibility(self):
+        from .storage import stamp
+        from datetime import datetime, timedelta
+
+        child = self.demo()["children"][0]["id"]
+        member = self.client()
+        self.demo(member)
+        profile = {"emergency": "Demo contact", "medical": "Private detail"}
+        edit = "/api/children/" + child
+        self.ok(self.c.patch(edit, json={"profile": profile}))
+
+        def join(role):
+            code = self.ok(self.c.post("/api/invite", json={"role": role}))[
+                "inviteCode"
+            ]
+            return self.ok(member.post("/api/join", json={"code": code}))
+
+        def start_time(minutes):
+            return (
+                datetime.fromisoformat(stamp()) - timedelta(minutes=minutes)
+            ).isoformat(timespec="minutes")
+
+        payload = dict(childId=child, label="Nap", at=start_time(42))
+        endpoint = "/api/sleep/start"
+        self.assertEqual(404, member.post(endpoint, json=payload).status_code)
+        self.assertNotIn("emergency", join("caregiver")["children"][0]["profile"])
+        self.ok(self.c.patch(edit, json={"profile": {"shareEmergency": True}}))
+        allowed = self.ok(member.get("/api/state"))["children"][0]["profile"]
+        self.assertEqual(allowed["emergency"], "Demo contact")
+        self.assertNotIn("medical", allowed)
+        self.assertEqual(
+            422,
+            member.post(endpoint, json=dict(payload, at=start_time(-15))).status_code,
+        )
+        timer = self.ok(member.post(endpoint, json=payload))["timers"][0]
+        self.assertEqual(409, self.c.post(endpoint, json=payload).status_code)
+        stop = "/api/sleep/finish"
+        body = dict(timerId=timer["id"], childId=child)
+        self.assertNotIn("emergency", join("viewer")["children"][0]["profile"])
+        self.assertEqual(403, member.post(stop, json=body).status_code)
+        done = self.ok(self.c.post(stop, json=body))
+        self.assertEqual([], done["timers"])
+        logs = [r for r in done["records"] if r["title"] == "Nap"]
+        self.assertEqual(len(logs), 1)
+        self.assertIn(logs[0]["data"]["minutes"], [42, 43])
+        self.assertEqual(409, self.c.post(stop, json=body).status_code)
+
+    def test_scoped_siblings_stale_updates_and_deletion(self):
+        base = self.demo()
+        first = base["children"][0]["id"]
+        second = self.ok(
+            self.c.post("/api/children", json={"name": "Sibling", "dob": "2023-11-08"})
+        )["children"][1]["id"]
+        self.ok(self.c.post("/api/sleep/start", json=dict(childId=second, label="Nap")))
+        record = dict(childId=second, kind="task", title="Restricted activity")
+        saved = self.ok(self.c.post("/api/records", json=record))["records"]
+        hidden = next(r for r in saved if r["childId"] == second)
+        member = self.client()
+        own = self.demo(member)
+
+        def join(scope):
+            invitation = self.ok(
+                self.c.post("/api/invite", json=dict(role="caregiver", childId=scope))
+            )
+            return self.ok(
+                member.post("/api/join", json=dict(code=invitation["inviteCode"]))
+            )
+
+        join(None)
+        private = self.ok(
+            member.post(
+                "/api/nora", json=dict(childId=second, question="Help with play")
+            )
+        )["messages"][0]["id"]
+        shared = join(first)
+        self.assertEqual([first], [x["id"] for x in shared["children"]])
+        self.assertEqual([], shared["messages"])
+        self.assertEqual([], shared["timers"])
+        self.assertNotIn(second, member.get("/api/export").text)
+        self.assertEqual(404, member.delete("/api/messages/" + private).status_code)
+        self.assertEqual(404, member.post("/api/records", json=record).status_code)
+        self.assertEqual(
+            404,
+            member.patch(
+                "/api/records/" + hidden["id"], json={"title": "changed"}
+            ).status_code,
+        )
+        self.assertEqual(404, member.delete("/api/records/" + hidden["id"]).status_code)
+        self.assertEqual(
+            404,
+            member.post(
+                "/api/nora", json=dict(childId=second, question="Play?")
+            ).status_code,
+        )
+        self.assertEqual(
+            404,
+            member.post(
+                "/api/sleep/start", json=dict(childId=second, label="Nap")
+            ).status_code,
+        )
+        first_task = next(r for r in shared["records"] if r["kind"] == "task")
+        route = "/api/records/" + first_task["id"]
+        body = {"title": "Updated", "revision": first_task["revision"]}
+        self.ok(member.patch(route, json=body))
+        self.assertEqual(409, self.c.patch(route, json=body).status_code)
+        self.assertEqual(
+            409, self.c.delete(route + "?revision=" + body["revision"]).status_code
+        )
+        self.ok(self.c.delete("/api/children/" + first))
+        self.assertEqual(
+            own["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
+        )
+
+    def test_cross_family_isolation_and_temporary_access(self):
+        owner = self.c
+        first = self.demo()
+        child = first["children"][0]["id"]
+        member = self.client()
+        other = self.demo(member)
+        self.assertNotEqual(first["family"]["id"], other["family"]["id"])
+        target = "/api/records/" + first["records"][0]["id"]
+        record = {"kind": "note", "title": "Checked in", "childId": child}
+        self.assertEqual(404, member.post("/api/records", json=record).status_code)
+        self.assertEqual(404, member.delete(target).status_code)
+        self.assertEqual(404, member.delete("/api/children/" + child).status_code)
+        self.assertEqual(
+            404,
+            member.post(
+                "/api/nora", json={"childId": child, "question": "Play?"}
+            ).status_code,
+        )
+        self.ok(owner.post("/api/records", json=dict(record, kind="memory")))
+        question = self.ok(
+            owner.post("/api/nora", json={"childId": child, "question": "Play?"})
+        )
+        message_id = question["messages"][0]["id"]
+        code = self.ok(
+            owner.post(
+                "/api/invite", json={"role": "caregiver", "expires": "2099-01-01"}
+            )
+        )["inviteCode"]
+        guest = self.ok(member.post("/api/join", json={"code": code}))
+        self.assertEqual(404, member.post("/api/join", json={"code": code}).status_code)
+        self.assertEqual("caregiver", guest["family"]["role"])
+        self.assertFalse(
+            any(r["kind"] in {"memory", "growth"} for r in guest["records"])
+        )
+        self.assertEqual([], guest["messages"])
+        self.assertEqual(404, member.delete("/api/messages/" + message_id).status_code)
+        self.assertEqual(
+            403,
+            member.patch("/api/children/" + child, json={"name": "Sam"}).status_code,
+        )
+        self.assertEqual(
+            403, member.post("/api/invite", json={"role": "parent"}).status_code
+        )
+        self.assertEqual(
+            403, member.post("/api/subscription", json={"plan": "Free"}).status_code
+        )
+        self.assertEqual(
+            403,
+            member.post("/api/records", json=dict(record, kind="growth")).status_code,
+        )
+        self.ok(member.post("/api/records", json=record))
+        self.ok(owner.delete("/api/members/" + other["user"]["id"]))
+        self.assertEqual(404, member.post("/api/records", json=record).status_code)
+        self.assertEqual(
+            other["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
+        )
+        code = self.ok(owner.post("/api/invite", json={"role": "viewer"}))["inviteCode"]
+        self.ok(member.post("/api/join", json={"code": code}))
+        self.assertEqual(403, member.post("/api/records", json=record).status_code)
+        with session(self.path) as db:
+            db.execute("UPDATE members SET expires='2001-01-01' WHERE role='viewer'")
+        self.assertEqual(
+            other["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
+        )
+
+    def test_nora_private_history_feedback_and_delete(self):
+        s = self.demo()
+        q = {
+            "childId": s["children"][0]["id"],
+            "question": "Baby cannot breathe",
+            "allowRemote": True,
+        }
+        with patch(
+            "server.nora._post", side_effect=AssertionError("No external request")
+        ):
+            m = self.ok(self.c.post("/api/nora", json=q))["messages"][0]
+        self.assertEqual("urgent", m["answer"]["risk"])
+        self.assertTrue(m["answer"]["sources"])
+        route = "/api/messages/" + m["id"]
+        s = self.ok(self.c.patch(route, json={"saved": True, "feedback": "flagged"}))
+        self.assertTrue(s["messages"][0]["saved"])
+        overview = self.ok(self.c.get("/api/admin/overview", headers=self.headers))
+        self.assertEqual("urgent", overview["issues"][0]["risk"])
+        self.assertNotIn(q["question"], str(overview))
+        self.ok(
+            self.c.patch(
+                "/api/admin/issues/" + m["id"],
+                json={"status": "closed"},
+                headers=self.headers,
+            )
+        )
+        self.assertEqual([], self.ok(self.c.delete(route))["messages"])
+
+    def test_admin_controls_and_professional_review(self):
+        c, h = self.c, self.headers
+        s = self.demo()
+        self.assertEqual(401, c.get("/api/admin/overview").status_code)
+        self.assertEqual(200, c.get("/api/admin").status_code)
+        self.assertEqual(200, c.get("/api/admin/console.js").status_code)
+        admin_path = "/api/admin/accounts/" + s["user"]["id"]
+        self.ok(c.patch(admin_path + "/plan", json={"plan": "Premium"}, headers=h))
+        self.assertEqual(
+            "Premium", self.ok(c.get("/api/state"))["subscription"]["plan"]
+        )
+        self.ok(c.patch(admin_path, json={"enabled": False}, headers=h))
+        self.assertEqual(401, c.get("/api/state").status_code)
+        self.ok(
+            c.patch("/api/admin/flags/demo_access", json={"enabled": False}, headers=h)
+        )
+        self.assertEqual(403, c.post("/api/demo").status_code)
+        draft = {
+            "title": "Sample source",
+            "url": "https://example.invalid",
+            "category": "Source",
+            "audience": "Local test",
+            "draft": "Test-only proposed wording",
+        }
+        s = self.ok(c.post("/api/admin/drafts", headers=h, json=draft))
+        route = "/api/admin/drafts/" + s["reviews"][0]["id"]
+        payload = {"status": "approved", "note": "Test environment"}
+        self.assertEqual(403, c.patch(route, headers=h, json=payload).status_code)
+        reviewer = uid()
+        with patch.dict(
+            os.environ,
+            NURTORA_REVIEWER_TOKEN=reviewer,
+            NURTORA_REVIEWER_NAME="Test reviewer",
+        ):
+            headers = h | {"x-reviewer-token": reviewer}
+            reviewed = self.ok(c.patch(route, headers=headers, json=payload))
+            self.assertEqual("approved", reviewed["history"][0]["status"])
+            self.assertEqual(
+                409, c.patch(route, headers=headers, json=payload).status_code
+            )
+
+    def test_recipe_release_and_withdrawal_are_atomic(self):
+        state = self.demo()
+        item = state["recipes"][0]
+        self.assertFalse(item["published"])
+        ref = {"recipe": item["id"], "recipeVersion": item["version"]}
+        record = {
+            "kind": "feed",
+            "title": item["title"],
+            "childId": state["children"][0]["id"],
+            "data": ref,
+        }
+        saved = self.ok(self.c.post("/api/records", json=record))
+        feed = next(x for x in saved["records"] if x["data"].get("recipeVersion"))
+        h = self.headers
+        path = "/api/admin/recipes/" + item["id"] + "/submit"
+        version = {"version": item["version"]}
+        self.assertEqual(self.c.post(path, json=version).status_code, 401)
+        pending = self.ok(self.c.post(path, json=version, headers=h))
+        self.assertEqual(self.c.post(path, json=version, headers=h).status_code, 409)
+        review = pending["reviews"][0]
+        self.assertIn(item["method"], review["draft"])
+        self.assertIn(item["caution"], review["draft"])
+        self.assertEqual(item["source"][1], review["url"])
+        review_url = "/api/admin/drafts/" + review["id"]
+        release_url = "/api/admin/recipes/" + review["id"] + "/release"
+        release = {"status": "published", "note": "Isolated workflow test"}
+        approval = {"status": "approved", "note": "Simulated professional decision"}
+
+        def catalogue():
+            return self.ok(self.c.get("/api/state"))["recipes"]
+
+        self.assertFalse(any(x["id"] == item["id"] for x in catalogue()))
+        self.assertEqual(
+            409, self.c.patch(release_url, headers=h, json=release).status_code
+        )
+        self.assertEqual(
+            403, self.c.patch(review_url, headers=h, json=approval).status_code
+        )
+        self.ok(
+            self.c.patch(
+                "/api/admin/flags/sample_recipes", headers=h, json={"enabled": False}
+            )
+        )
+        self.assertEqual([], catalogue())
+        with patch.dict(
+            os.environ,
+            NURTORA_REVIEWER_TOKEN=self.admin,
+            NURTORA_REVIEWER_NAME="Fixture",
+        ):
+            self.assertEqual(
+                403,
+                self.c.patch(
+                    review_url,
+                    headers=h | {"x-reviewer-token": self.admin},
+                    json=approval,
+                ).status_code,
+            )
+        secret = uid()
+        with patch.dict(
+            os.environ, NURTORA_REVIEWER_TOKEN=secret, NURTORA_REVIEWER_NAME="Fixture"
+        ):
+            self.ok(
+                self.c.patch(
+                    review_url, headers=h | {"x-reviewer-token": secret}, json=approval
+                )
+            )
+        self.assertEqual([], catalogue())
+        self.ok(self.c.patch(release_url, headers=h, json=release))
+        released = catalogue()
+        self.assertEqual([item["id"]], [r["id"] for r in released])
+        self.assertTrue(released[0]["published"] and released[0]["reviewed"])
+        self.assertNotIn("Fixture", str(released))
+        self.assertNotIn("Simulated professional decision", str(released))
+        self.assertNotIn("recipes", self.ok(self.c.get("/api/export")))
+        self.assertEqual(
+            409, self.c.patch(release_url, headers=h, json=release).status_code
+        )
+        self.assertEqual(
+            409,
+            self.c.post(
+                "/api/records", json=record | {"data": ref | {"recipeVersion": "old"}}
+            ).status_code,
+        )
+        removed = self.ok(
+            self.c.patch(release_url, headers=h, json=release | {"status": "withdrawn"})
+        )
+        self.assertEqual(
+            ["withdrawn", "published", "approved"],
+            [e["status"] for e in removed["history"]],
+        )
+        self.assertEqual([], catalogue())
+        self.assertEqual(
+            409, self.c.patch(release_url, headers=h, json=release).status_code
+        )
+        self.ok(
+            self.c.patch(
+                "/api/admin/flags/sample_recipes", headers=h, json={"enabled": True}
+            )
+        )
+        self.assertFalse(any(r["id"] == item["id"] for r in catalogue()))
+        for kind in ["favorite", "plan", "feed"]:
+            self.assertEqual(
+                409,
+                self.c.post("/api/records", json=record | {"kind": kind}).status_code,
+            )
+        edited = self.ok(
+            self.c.patch(
+                "/api/records/" + feed["id"], json={"data": {"note": "Still editable"}}
+            )
+        )
+        self.assertTrue(
+            any(
+                x["id"] == feed["id"] and x["data"]["recipe"] == item["id"]
+                for x in edited["records"]
+            )
+        )
+
+    def test_changed_recipe_and_editorial_decisions_cannot_be_released(self):
+        from .catalogue import LIBRARY
+
+        recipe = self.demo()["recipes"][0]
+        h = self.headers
+        path = "/api/admin/recipes/" + recipe["id"] + "/submit"
+        submit = {"version": recipe["version"]}
+        s = self.ok(self.c.post(path, headers=h, json=submit))
+        review_id = s["reviews"][0]["id"]
+        secret = uid()
+        with (
+            patch.dict(LIBRARY[recipe["id"]], minutes=46),
+            patch.dict(
+                os.environ,
+                NURTORA_REVIEWER_TOKEN=secret,
+                NURTORA_REVIEWER_NAME="Fixture",
+            ),
+        ):
+            self.assertEqual(409, self.c.post(path, headers=h, json=submit).status_code)
+            self.assertEqual(
+                409,
+                self.c.patch(
+                    "/api/admin/drafts/" + review_id,
+                    headers=h | {"x-reviewer-token": secret},
+                    json={"status": "approved", "note": "Outdated version"},
+                ).status_code,
+            )
+            changed = self.ok(self.c.get("/api/admin/overview", headers=h))["recipes"][
+                0
+            ]
+            self.assertEqual("changed", changed["status"])
+            new = self.ok(
+                self.c.post(path, headers=h, json={"version": changed["version"]})
+            )
+            self.ok(
+                self.c.patch(
+                    "/api/admin/drafts/" + new["reviews"][0]["id"],
+                    headers=h,
+                    json={"status": "rejected", "note": "Test fixture only"},
+                )
+            )
+        self.assertNotIn(
+            recipe["id"],
+            [r["id"] for r in self.ok(self.c.get("/api/state"))["recipes"]],
+        )
+        draft = {
+            "category": "Recipe",
+            "title": recipe["title"],
+            "url": recipe["source"][1],
+            "audience": "India",
+            "draft": recipe["method"],
+        }
+        text = self.ok(self.c.post("/api/admin/drafts", headers=h, json=draft))[
+            "reviews"
+        ][0]
+        self.assertEqual(
+            404,
+            self.c.patch(
+                "/api/admin/recipes/" + text["id"] + "/release",
+                headers=h,
+                json={"status": "published", "note": "Wrong draft type"},
+            ).status_code,
+        )
+
+    def test_published_only_environment_overrides_operator_flag(self):
+        with patch.dict(os.environ, NURTORA_RECIPE_MODE="published"):
+            self.assertEqual([], self.demo()["recipes"])
+            self.assertEqual(
+                403,
+                self.c.patch(
+                    "/api/admin/flags/sample_recipes",
+                    headers=self.headers,
+                    json={"enabled": True},
+                ).status_code,
+            )
+
+    def test_csrf_content_type_host_limits_and_cookie_expiration(self):
+        c = self.c
+        self.assertEqual(
+            403,
+            c.post(
+                "/api/demo", headers={"Origin": "https://example.invalid"}
+            ).status_code,
+        )
+        self.assertEqual(
+            403, c.get("/api/state", headers={"Host": "invalid.test"}).status_code
+        )
+        self.assertEqual(415, c.post("/api/demo", content="data").status_code)
+        self.assertEqual(
+            413, c.post("/api/demo", json={"large": "a" * 33000}).status_code
+        )
+        self.demo()
+        self.assertEqual("no-store", c.get("/api/state").headers["cache-control"])
+        token = c.cookies.get("nurtora_session")
+        with session(self.path) as db:
+            self.assertEqual(
+                digest(token), db.execute("SELECT digest FROM sessions").fetchone()[0]
+            )
+            db.execute("UPDATE sessions SET expires=0")
+        self.assertEqual(401, c.get("/api/state").status_code)
+        for _ in range(8):
+            self.assertEqual(
+                400,
+                c.post(
+                    "/api/verify",
+                    json={"email": "no@example.invalid", "code": "100000"},
+                ).status_code,
+            )
+        self.assertEqual(
+            429,
+            c.post(
+                "/api/verify", json={"email": "no@example.invalid", "code": "100000"}
+            ).status_code,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
