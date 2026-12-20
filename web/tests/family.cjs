@@ -35,10 +35,38 @@ async function test() {
     await a.reload();
     await btn(a, "Family");
     await btn(a, "Invite caregiver");
-    assert.equal(
-      await a.locator("select[name=scope] option:checked").innerText(),
-      "Mira only",
+    const box = (name) => a.getByRole("checkbox", { name, exact: true });
+    assert.ok(await box("Mira").isChecked());
+    assert.ok(!(await box("Sibling").isChecked()));
+    await box("Mira").uncheck();
+    assert.ok(
+      await a
+        .getByRole("button", { name: "Generate invite code" })
+        .isDisabled(),
     );
+    await box("All current and future children").check();
+    await box("All current and future children").uncheck();
+    await box("Sibling").check();
+    await btn(a, "Generate invite code");
+    const unused = await a.getByLabel("Invitation code").inputValue();
+    await btn(a, "Close");
+    await a.reload();
+    await a.locator(".pendingInvite").waitFor();
+    await a.setViewportSize({ width: 390, height: 844 });
+    await a.locator(".pendingInvite").scrollIntoViewIfNeeded();
+    await capture(a, "pending-mobile");
+    a.once("dialog", (d) => d.accept());
+    await a.getByRole("button", { name: /Cancel invitation/ }).click();
+    await a.getByText("Invitation cancelled").waitFor();
+    await a.getByText("Invitation cancelled").waitFor({ state: "hidden" });
+    assert.equal(
+      (
+        await b.request.post(url + "/api/join", { data: { code: unused } })
+      ).status(),
+      404,
+    );
+    await a.setViewportSize({ width: 1280, height: 720 });
+    await btn(a, "Invite caregiver");
     await a.getByRole("checkbox", { name: "Play & learning" }).uncheck();
     await capture(a, "sharing-desktop");
     await a.setViewportSize({ width: 390, height: 844 });
@@ -87,6 +115,7 @@ async function test() {
     await a.reload();
     await btn(a, "Family");
     await a.getByRole("button", { name: /Edit access for/ }).click();
+    await box("Sibling").check();
     for (const name of ["Feeding & food", "Daily care", "Schedule & handover"])
       await a.getByRole("checkbox", { name, exact: true }).uncheck();
     await btn(a, "Save access");
@@ -94,6 +123,10 @@ async function test() {
     await b.reload();
     await b.waitForSelector(".hero");
     const restricted = await load(b);
+    assert.deepEqual(
+      restricted.children.map((c) => c.name),
+      ["Mira", "Sibling"],
+    );
     assert.deepEqual(restricted.family.categories, ["sleep"]);
     assert.ok(restricted.records.every((r) => r.kind === "sleep"));
     assert.equal(
@@ -149,6 +182,25 @@ async function test() {
     assert.equal((await load(a)).children[0].name, "Mira updated");
     assert.equal(await a.getByLabel("Nickname").inputValue(), "Stale draft");
     await btn(a, "Close");
+    await btn(a, "Settings");
+    await a.getByLabel("Preferred name").fill("Draft");
+    const latest = (await load(a)).user;
+    assert.equal(
+      (
+        await a.request.patch(url + "/api/user", {
+          data: { revision: latest.revision, name: "Changed elsewhere" },
+        })
+      ).status(),
+      200,
+    );
+    await btn(a, "Save preferences");
+    await a.getByText(/Settings changed since/).waitFor();
+    assert.equal(await a.getByLabel("Preferred name").inputValue(), "Draft");
+    await btn(a, "Reload latest settings");
+    assert.equal(
+      await a.getByLabel("Preferred name").inputValue(),
+      "Changed elsewhere",
+    );
     console.log(
       "PASS Two browser sessions, sibling privacy, stale write notice and revoked access",
     );

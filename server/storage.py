@@ -167,7 +167,7 @@ def resolve(db, cookie):
     ).fetchone()
     check(user, "Sign in to continue.", 401)
     member = db.execute(
-        """SELECT f.id,f.name,m.role,m.scope,m.categories FROM families f JOIN members m ON f.id=m.family
+        """SELECT f.id,f.name,m.role,m.scope,m.siblings,m.categories FROM families f JOIN members m ON f.id=m.family
         WHERE m.user=? AND (f.id=? OR f.owner=?) AND (m.expires IS NULL OR m.expires>=?)
         ORDER BY (f.id=?) DESC LIMIT 1""",
         (
@@ -191,7 +191,7 @@ def child_access(db, family, child, user):
     check(
         db.execute(
             """SELECT 1 FROM children c JOIN members m ON m.family=c.family
-               WHERE c.id=? AND c.family=? AND m.user=? AND (m.scope IS NULL OR m.scope=c.id)
+               WHERE c.id=? AND c.family=? AND m.user=? AND (m.scope IS NULL OR m.scope=c.id OR c.id IN (SELECT value FROM json_each(m.siblings)))
                AND (m.expires IS NULL OR m.expires>=?)""",
             (child, family, user, stamp()[:10]),
         ).fetchone(),
@@ -260,11 +260,34 @@ def child_revision(child):
     )
 
 
+def scoped_ids(row):
+    return (
+        None if row["scope"] is None else [row["scope"], *json.loads(row["siblings"])]
+    )
+
+
+def settings_revision(user):
+    return digest(f"{user['id']}:{user['settings_version']}")
+
+
 def grant_revision(row):
     person = row["id"] if "id" in row.keys() else row["user"]
     return digest(
         json.dumps(
-            [person, *[row[k] for k in ("role", "scope", "expires", "categories")]]
+            [
+                person,
+                *[
+                    row[k]
+                    for k in (
+                        "role",
+                        "scope",
+                        "siblings",
+                        "expires",
+                        "categories",
+                        "grant_id",
+                    )
+                ],
+            ]
         )
     )
 
@@ -276,15 +299,16 @@ def state(db, cookie):
         json.loads(family["categories"]) if family["categories"] is not None else None
     )
     members = db.execute(
-        """SELECT u.id,u.name,m.role,m.expires,m.scope,m.categories FROM members m JOIN users u ON m.user=u.id
+        """SELECT u.id,u.name,m.role,m.expires,m.scope,m.siblings,m.categories,m.grant_id FROM members m JOIN users u ON m.user=u.id
         WHERE m.family=? AND (m.expires IS NULL OR m.expires>=?)
-        AND (? IS NULL OR m.scope IS NULL OR m.scope=?)""",
-        (f, stamp()[:10], family["scope"], family["scope"]),
+        """,
+        (f, stamp()[:10]),
     )
     children = []
     for row in db.execute(
-        "SELECT * FROM children WHERE family=? AND (? IS NULL OR id=?) ORDER BY rowid",
-        (f, family["scope"], family["scope"]),
+        """SELECT * FROM children WHERE family=? AND
+        (? IS NULL OR id=? OR id IN (SELECT value FROM json_each(?))) ORDER BY rowid""",
+        (f, family["scope"], family["scope"], family["siblings"]),
     ):
         profile = json.loads(row["profile"])
         if role not in {"owner", "parent"}:
@@ -390,21 +414,51 @@ def state(db, cookie):
     )
     roster = []
     for row in members:
+        ids = scoped_ids(row)
+        if ids is not None and family["scope"] is not None:
+            ids = [key for key in ids if key in visible_ids]
+            if not ids:
+                continue
         person = dict(row)
+        person.pop("grant_id")
+        person.pop("siblings")
+        person["childIds"] = ids
+        person["scope"] = ids[0] if ids else None
         raw = person.pop("categories")
         if role == "owner" or person["id"] == u:
             person["categories"] = json.loads(raw) if raw is not None else None
             person["revision"] = grant_revision(row)
         roster.append(person)
+    shared = dict(
+        family, categories=categories, members=roster, childIds=scoped_ids(family)
+    )
+    shared.pop("siblings")
+    if role == "owner":
+        shared["invitations"] = [
+            {
+                "id": i["public_id"],
+                "role": i["role"],
+                "expires": i["expires"],
+                "validUntil": i["valid_until"],
+                "childIds": scoped_ids(i),
+                "categories": json.loads(i["categories"]) if i["categories"] else None,
+            }
+            for i in db.execute(
+                """SELECT * FROM invitations WHERE family=? AND valid_until>?
+                AND (expires IS NULL OR expires>=?) ORDER BY rowid DESC""",
+                (f, instant(), stamp()[:10]),
+            )
+        ]
     return {
         "user": {
             "id": u,
             "name": user["name"],
             "email": user["email"],
             "demo": bool(user["demo"]),
+            "revision": settings_revision(user),
             "preferences": json.loads(user["preferences"]),
         },
-        "family": dict(family, categories=categories, members=roster),
+        "family": shared,
         "children": children,
         "timers": [
             dict(r)

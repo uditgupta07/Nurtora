@@ -311,6 +311,18 @@ function Notice({ msg }) {
       )
     : null;
 }
+function sharingChanged(previous, next) {
+  return (
+    previous.user.id !== next.user.id ||
+    previous.family.id !== next.family.id ||
+    previous.family.role !== next.family.role ||
+    JSON.stringify(previous.family.childIds) !==
+      JSON.stringify(next.family.childIds) ||
+    JSON.stringify(previous.family.categories) !==
+      JSON.stringify(next.family.categories)
+  );
+}
+
 export default function App() {
   const [state, setState] = useState(null),
     [loading, setLoading] = useState(true),
@@ -353,7 +365,13 @@ export default function App() {
       try {
         let result = await api(path, data, method);
         if (result.user) {
-          setState(result);
+          if (state && sharingChanged(state, result)) {
+            open(null);
+            routeTo((r) => ({ ...r, nonce: r.nonce + 1 }));
+          }
+          // Keep the one-time code in the invitation dialog only.
+          const { inviteCode, ...snapshot } = result;
+          setState(snapshot);
           localStorage.setItem("nurtora.auth", "active");
         }
         return result;
@@ -362,26 +380,24 @@ export default function App() {
         if (
           state &&
           ((e.status === 409 &&
-            (path === "records" ||
+            (path === "user" ||
+              path === "records" ||
               path.startsWith("records/") ||
               path.startsWith("children/") ||
               path.startsWith("members/"))) ||
             ([403, 404].includes(e.status) &&
               (path === "records" ||
                 path.startsWith("records/") ||
+                path.startsWith("invitations/") ||
+                path.startsWith("members/") ||
+                path.startsWith("children/") ||
                 path.startsWith("sleep/") ||
                 path === "routines")))
         ) {
           if (e.status === 409 && path.startsWith("records/")) open(null);
           try {
             const latest = await api("state");
-            const sharingChanged =
-              latest.family.id !== state.family.id ||
-              latest.family.role !== state.family.role ||
-              latest.family.scope !== state.family.scope ||
-              JSON.stringify(latest.family.categories) !==
-                JSON.stringify(state.family.categories);
-            if (sharingChanged) {
+            if (sharingChanged(state, latest)) {
               open(null);
               routeTo((r) => ({ ...r, nonce: r.nonce + 1 }));
             }
@@ -458,15 +474,7 @@ export default function App() {
       try {
         const r = await api("state");
         if (version === generation.current) {
-          if (
-            r.user.id !== state.user.id ||
-            r.family.id !== state.family.id ||
-            r.family.scope !== state.family.scope ||
-            r.family.role !== state.family.role ||
-            JSON.stringify(r.family.categories) !==
-              JSON.stringify(state.family.categories)
-          )
-            location.reload();
+          if (sharingChanged(state, r)) location.reload();
           else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
         }
       } catch (e) {
@@ -513,7 +521,8 @@ export default function App() {
     canRead: allowed,
     canWrite: editable,
     records: state?.records.filter((r) => r.childId === child?.id) || [],
-    prefs: (preferences) => mutate("user", { preferences }, "PATCH"),
+    prefs: (preferences) =>
+      mutate("user", { preferences, revision: state.user.revision }, "PATCH"),
     ask: (q) => go("Ask AI", q),
     save: (kind, title, data = {}, at) => {
       if (!editable(kind)) {

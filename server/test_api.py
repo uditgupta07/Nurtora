@@ -46,6 +46,150 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_pending_invitation_control(self):
+        self.demo()
+        guest = self.client()
+        self.demo(guest)
+
+        def invite():
+            return self.ok(self.c.post("/api/invite", json={"role": "viewer"}))
+
+        first, second = invite(), invite()
+        pending = second["family"]["invitations"]
+        self.assertEqual(len(pending), 2)
+        self.assertNotIn("digest", str(pending))
+        self.assertNotIn(first["inviteCode"], str(pending))
+        route = "/api/invitations/" + pending[1]["id"]
+        self.assertEqual(404, guest.delete(route).status_code)
+        self.assertEqual(
+            [pending[0]], self.ok(self.c.delete(route))["family"]["invitations"]
+        )
+        self.assertEqual(
+            404, guest.post("/api/join", json={"code": first["inviteCode"]}).status_code
+        )
+        accepted = self.ok(guest.post("/api/join", json={"code": second["inviteCode"]}))
+        self.assertNotIn("invitations", accepted["family"])
+        self.assertEqual(
+            404, self.c.delete("/api/invitations/" + pending[0]["id"]).status_code
+        )
+        expired = invite()
+        self.assertEqual(
+            403,
+            guest.delete(
+                "/api/invitations/" + expired["family"]["invitations"][0]["id"]
+            ).status_code,
+        )
+        with session(self.path) as db:
+            db.execute("UPDATE invitations SET valid_until=0")
+        self.assertEqual([], self.ok(self.c.get("/api/state"))["family"]["invitations"])
+
+    def test_selected_children_never_widen(self):
+        base = self.demo()
+        guest = self.client()
+        own = self.demo(guest)
+
+        def add(name):
+            return self.ok(
+                self.c.post("/api/children", json={"name": name, "dob": "2024-01-01"})
+            )["children"][-1]
+
+        a, b, c = base["children"][0], add("B"), add("C")
+        ids = [a["id"], c["id"]]
+        grant = {"role": "caregiver", "childIds": ids, "categories": ["sleep"]}
+        for bad in (
+            {"childIds": []},
+            {"childIds": ids + ids},
+            {"childId": a["id"]},
+            {"role": "parent"},
+        ):
+            self.assertEqual(
+                422, self.c.post("/api/invite", json=grant | bad).status_code
+            )
+        self.assertEqual(
+            404,
+            self.c.post(
+                "/api/invite", json=grant | {"childIds": [own["children"][0]["id"]]}
+            ).status_code,
+        )
+
+        def invite():
+            return self.ok(self.c.post("/api/invite", json=grant))["inviteCode"]
+
+        self.ok(guest.post("/api/join", json={"code": invite()}))
+        add("Later")
+
+        def visible():
+            return [x["id"] for x in self.ok(guest.get("/api/export"))["children"]]
+
+        self.assertEqual(ids, visible())
+        for child, status in [(b, 404), (c, 200)]:
+            self.assertEqual(
+                status,
+                guest.post(
+                    "/api/sleep/start", json={"childId": child["id"], "label": "Nap"}
+                ).status_code,
+            )
+        person = own["user"]["id"]
+
+        def member():
+            return next(
+                m
+                for m in self.ok(self.c.get("/api/state"))["family"]["members"]
+                if m["id"] == person
+            )
+
+        old = member()["revision"]
+        route = "/api/members/" + person
+
+        def change(selection):
+            self.ok(
+                self.c.patch(
+                    route + "/access",
+                    json={
+                        "childIds": selection,
+                        "revision": member()["revision"],
+                        "categories": ["sleep"],
+                    },
+                )
+            )
+
+        change([b["id"]])
+        self.assertEqual([b["id"]], visible())
+        self.assertEqual([], self.ok(guest.get("/api/state"))["timers"])
+        change(ids)
+        self.assertEqual(409, self.c.delete(route + "?revision=" + old).status_code)
+        pending = invite()
+        for child, expected in [(a, [c["id"]]), (c, [own["children"][0]["id"]])]:
+            self.ok(
+                self.c.delete(
+                    "/api/children/" + child["id"] + "?revision=" + child["revision"]
+                )
+            )
+            self.assertEqual(expected, visible())
+        self.assertEqual(
+            404, guest.post("/api/join", json={"code": pending}).status_code
+        )
+
+    def test_required_revisions_and_consent_conflict(self):
+        base = self.demo()
+        rev = base["user"]["revision"]
+        for key in ["children", "records"]:
+            route = "/api/" + key + "/" + base[key][0]["id"]
+            self.assertEqual(409, self.c.patch(route, json={}).status_code)
+            self.assertEqual(409, self.c.delete(route).status_code)
+        latest = self.ok(
+            self.c.patch("/api/user", json={"revision": rev, "name": "Updated"})
+        )
+        for stale in [None, rev]:
+            self.assertEqual(
+                409,
+                self.c.patch(
+                    "/api/user",
+                    json={"revision": stale, "preferences": {"memoryEnabled": True}},
+                ).status_code,
+            )
+        self.assertEqual(latest["user"], self.ok(self.c.get("/api/state"))["user"])
+
     def test_category_grants_cover_shared_records_and_timer(self):
         from .storage import stamp
 
@@ -343,7 +487,8 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual(2, sum(r["data"]["done"] for r in routines))
         target = routines[0]
         update = self.c.patch(
-            "/api/records/" + target["id"], json={"data": {"done": True}}
+            "/api/records/" + target["id"],
+            json={"revision": target["revision"], "data": {"done": True}},
         )
         self.ok(update)
         with TestClient(create_app(self.path, self.admin)) as c:
@@ -391,7 +536,15 @@ class TestWorkspace(unittest.TestCase):
         )
         self.assertEqual(401, other.get("/api/state").status_code)
         self.assertEqual(401, other.post("/api/login", json=creds).status_code)
-        self.ok(c.patch("/api/user", json={"preferences": {"memoryEnabled": True}}))
+        self.ok(
+            c.patch(
+                "/api/user",
+                json={
+                    "revision": c.get("/api/state").json()["user"]["revision"],
+                    "preferences": {"memoryEnabled": True},
+                },
+            )
+        )
         exported = self.ok(c.get("/api/export"))
         self.assertNotIn("password", exported["user"])
         self.assertEqual(2, len(exported["consent"]))
@@ -414,10 +567,17 @@ class TestWorkspace(unittest.TestCase):
         saved = self.ok(c.post("/api/children", json=child))["children"][-1]
         self.assertEqual(["Egg"], saved["profile"]["allergies"])
         route = "/api/children/" + saved["id"]
-        updated = self.ok(c.patch(route, json={"name": "Isha"}))["children"][-1]
+        updated = self.ok(
+            c.patch(route, json={"revision": saved["revision"], "name": "Isha"})
+        )["children"][-1]
         self.assertEqual("Isha", updated["name"])
         self.assertEqual(saved["profile"], updated["profile"])
-        self.assertEqual(422, c.patch(route, json={"dob": "2090-12-31"}).status_code)
+        self.assertEqual(
+            422,
+            c.patch(
+                route, json={"revision": updated["revision"], "dob": "2090-12-31"}
+            ).status_code,
+        )
         event = {
             "childId": saved["id"],
             "kind": "sleep",
@@ -441,7 +601,7 @@ class TestWorkspace(unittest.TestCase):
         ):
             self.assertEqual(422, c.post("/api/records", json=payload).status_code)
         self.ok(c.post("/api/records", json=event))
-        remaining = self.ok(c.delete(route))
+        remaining = self.ok(c.delete(route + "?revision=" + updated["revision"]))
         self.assertEqual(1, len(remaining["children"]))
         self.assertFalse(any(r["childId"] == saved["id"] for r in remaining["records"]))
 
@@ -477,7 +637,17 @@ class TestWorkspace(unittest.TestCase):
         self.demo(member)
         profile = {"emergency": "Demo contact", "medical": "Private detail"}
         edit = "/api/children/" + child
-        self.ok(self.c.patch(edit, json={"profile": profile}))
+        self.ok(
+            self.c.patch(
+                edit,
+                json={
+                    "revision": self.c.get("/api/state").json()["children"][0][
+                        "revision"
+                    ],
+                    "profile": profile,
+                },
+            )
+        )
 
         def join(role):
             code = self.ok(self.c.post("/api/invite", json={"role": role}))[
@@ -494,7 +664,17 @@ class TestWorkspace(unittest.TestCase):
         endpoint = "/api/sleep/start"
         self.assertEqual(404, member.post(endpoint, json=payload).status_code)
         self.assertNotIn("emergency", join("caregiver")["children"][0]["profile"])
-        self.ok(self.c.patch(edit, json={"profile": {"shareEmergency": True}}))
+        self.ok(
+            self.c.patch(
+                edit,
+                json={
+                    "revision": self.c.get("/api/state").json()["children"][0][
+                        "revision"
+                    ],
+                    "profile": {"shareEmergency": True},
+                },
+            )
+        )
         allowed = self.ok(member.get("/api/state"))["children"][0]["profile"]
         self.assertEqual(allowed["emergency"], "Demo contact")
         self.assertNotIn("medical", allowed)
@@ -576,7 +756,14 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual(
             409, self.c.delete(route + "?revision=" + body["revision"]).status_code
         )
-        self.ok(self.c.delete("/api/children/" + first))
+        self.ok(
+            self.c.delete(
+                "/api/children/"
+                + first
+                + "?revision="
+                + base["children"][0]["revision"]
+            )
+        )
         self.assertEqual(
             own["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
         )
@@ -632,7 +819,14 @@ class TestWorkspace(unittest.TestCase):
             member.post("/api/records", json=dict(record, kind="growth")).status_code,
         )
         self.ok(member.post("/api/records", json=record))
-        self.ok(owner.delete("/api/members/" + other["user"]["id"]))
+        rev = next(
+            m["revision"]
+            for m in owner.get("/api/state").json()["family"]["members"]
+            if m["id"] == other["user"]["id"]
+        )
+        self.ok(
+            owner.delete("/api/members/" + other["user"]["id"] + "?revision=" + rev)
+        )
         self.assertEqual(404, member.post("/api/records", json=record).status_code)
         self.assertEqual(
             other["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
@@ -822,7 +1016,8 @@ class TestWorkspace(unittest.TestCase):
             )
         edited = self.ok(
             self.c.patch(
-                "/api/records/" + feed["id"], json={"data": {"note": "Still editable"}}
+                "/api/records/" + feed["id"],
+                json={"revision": feed["revision"], "data": {"note": "Still editable"}},
             )
         )
         self.assertTrue(

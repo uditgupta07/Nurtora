@@ -916,25 +916,143 @@ function CategoryFields({ categories, setCategories }) {
     </fieldset>
   );
 }
+function ChildFields({ ctx, ids, select }) {
+  return (
+    <fieldset className="categoryFields">
+      <legend>Children to share</legend>
+      <label className="categoryOption allChildren">
+        <input
+          type="checkbox"
+          checked={ids === null}
+          onChange={(e) => select(e.target.checked ? null : [ctx.child.id])}
+        />
+        All current and future children
+      </label>
+      {ids !== null && (
+        <>
+          {ctx.state.children.map((c) => (
+            <label className="categoryOption" key={c.id}>
+              <input
+                type="checkbox"
+                checked={ids.includes(c.id)}
+                onChange={(e) =>
+                  select(
+                    e.target.checked
+                      ? [...ids, c.id]
+                      : ids.filter((id) => id !== c.id),
+                  )
+                }
+              />
+              {c.name}
+            </label>
+          ))}
+          <small aria-live="polite">
+            {ids.length
+              ? "New children will stay private."
+              : "Choose at least one child to continue."}
+          </small>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+function childLabel(ctx, ids) {
+  if (ids == null) return "All current and future children";
+  return ctx.state.children
+    .filter((c) => ids.includes(c.id))
+    .map((c) => c.name)
+    .join(", ");
+}
+
+function PendingInvitations({ ctx }) {
+  const pending = ctx.state.family.invitations;
+  if (!pending?.length) return null;
+  return (
+    <section className="panel stack pendingInvites">
+      <h2>Pending invitations ({pending.length})</h2>
+      <small>
+        Codes work once for up to 24 hours. Cancel any code you no longer want
+        someone to use.
+      </small>
+      {pending.map((i) => {
+        const ref = i.id.slice(0, 6);
+        const deadline = new Date(i.validUntil * 1000).toLocaleString("en-IN", {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: "Asia/Kolkata",
+        });
+        return (
+          <div key={i.id} className="pendingInvite">
+            <b>
+              {i.role} · #{ref}
+            </b>
+            <p>{childLabel(ctx, i.childIds)}</p>
+            <small>
+              {i.role === "parent"
+                ? "Full parent access"
+                : sharingLabel(i.categories)}
+            </small>
+            <small>
+              Code expires {deadline} IST
+              {i.expires
+                ? " or when access ends on " +
+                  i.expires +
+                  ", whichever comes first"
+                : ""}
+            </small>
+            <button
+              className="link danger"
+              aria-label={"Cancel invitation #" + ref}
+              onClick={async () => {
+                if (
+                  confirm(
+                    "Cancel invitation #" +
+                      ref +
+                      "? Its code will stop working immediately.",
+                  ) &&
+                  (await ctx.mutate("invitations/" + i.id, {}, "DELETE"))
+                )
+                  ctx.toast("Invitation cancelled");
+              }}
+            >
+              Cancel invitation
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Invite({ ctx, onClose }) {
-  const [code, set] = useState(""),
+  const [code, set] = useState(null),
+    [ids, select] = useState([ctx.child.id]),
     [role, choose] = useState("caregiver"),
     [categories, setCategories] = useState(() => selectedCategories(null)),
     [busy, setBusy] = useState(false);
   return (
     <Modal title="Invite to your family" onClose={onClose}>
-      {code ? (
+      {code && !ctx.state.family.invitations?.some((i) => i.id === code.id) ? (
+        <p role="status">
+          This invitation is no longer pending. Check Family to see who has
+          joined.
+        </p>
+      ) : code ? (
         <div className="stack">
           <p>
-            Share this one-time code privately with your chosen caregiver. They
-            can redeem it in Family.
+            Share this code privately. It works once in Family for up to 24
+            hours. To stop it early, cancel invitation #{code.id.slice(0, 6)} in
+            Family.
           </p>
-          <input aria-label="Invitation code" readOnly value={code} />
+          <input aria-label="Invitation code" readOnly value={code.value} />
           <button
             className="btn"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(code);
+                await navigator.clipboard.writeText(code.value);
                 ctx.toast("Copied");
               } catch {
                 ctx.toast("Select the code to copy it manually.");
@@ -950,18 +1068,22 @@ function Invite({ ctx, onClose }) {
           className="stack sharingForm"
           onSubmit={async (e) => {
             e.preventDefault();
-            const scope = e.currentTarget.elements.scope?.value || null;
+
             let expires = e.currentTarget.expires.value;
             setBusy(true);
             let r = await ctx.mutate("invite", {
               role,
-              childId: scope,
+              childIds: role === "parent" ? null : ids,
               expires: expires || null,
               categories:
                 role === "parent" ? null : categoryPayload(categories),
             });
             setBusy(false);
-            if (r) set(r.inviteCode);
+            if (r)
+              set({
+                value: r.inviteCode,
+                id: r.family.invitations[0]?.id,
+              });
           }}
         >
           <Field
@@ -984,17 +1106,7 @@ function Invite({ ctx, onClose }) {
             chats, memories and wellbeing entries stay private.
           </p>
           {role !== "parent" && (
-            <label className="field">
-              Children to share
-              <select name="scope" defaultValue={ctx.child.id}>
-                {ctx.state.children.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} only
-                  </option>
-                ))}
-                <option value="">All current and future children</option>
-              </select>
-            </label>
+            <ChildFields ctx={ctx} ids={ids} select={select} />
           )}
           {role !== "parent" && (
             <CategoryFields
@@ -1008,7 +1120,10 @@ function Invite({ ctx, onClose }) {
             type="date"
             label="Access ends (optional)"
           />
-          <button className="btn" disabled={busy}>
+          <button
+            className="btn"
+            disabled={busy || (role !== "parent" && ids?.length === 0)}
+          >
             {busy ? "Generating…" : "Generate invite code"}
           </button>
         </form>
@@ -1018,6 +1133,7 @@ function Invite({ ctx, onClose }) {
 }
 
 function EditAccess({ ctx, member, onClose }) {
+  const [ids, select] = useState(member.childIds);
   const [categories, setCategories] = useState(() =>
     selectedCategories(member.categories),
   );
@@ -1027,7 +1143,11 @@ function EditAccess({ ctx, member, onClose }) {
     setBusy(true);
     const result = await ctx.mutate(
       "members/" + member.id + "/access",
-      { categories: categoryPayload(categories), revision: member.revision },
+      {
+        childIds: ids,
+        categories: categoryPayload(categories),
+        revision: member.revision,
+      },
       "PATCH",
     );
     setBusy(false);
@@ -1043,10 +1163,11 @@ function EditAccess({ ctx, member, onClose }) {
           {member.role === "viewer"
             ? "Can view selected records."
             : "Can view and contribute to selected care categories."}{" "}
-          Child access and expiry stay the same.
+          {member.expires && "Access ends on " + member.expires + "."}
         </p>
+        <ChildFields ctx={ctx} ids={ids} select={select} />
         <CategoryFields categories={categories} setCategories={setCategories} />
-        <button className="btn" disabled={busy}>
+        <button className="btn" disabled={busy || ids?.length === 0}>
           {busy ? "Saving…" : "Save access"}
         </button>
       </form>
@@ -1107,6 +1228,7 @@ export function Family(ctx) {
               />
             ))}
           </section>
+          {owner && <PendingInvitations ctx={ctx} />}
           <section className="panel stack">
             <h2>Family members</h2>
             {family.members.map((m) => (
@@ -1118,11 +1240,7 @@ export function Family(ctx) {
                   </b>
                   <p className="muted">
                     {m.role}
-                    {m.scope
-                      ? " · " +
-                        ctx.state.children.find((c) => c.id === m.scope)?.name +
-                        " only"
-                      : " · All children"}
+                    {" · " + childLabel(ctx, m.childIds)}
                     {m.expires ? " · through " + m.expires : ""}
                   </p>
                   {["caregiver", "viewer"].includes(m.role) &&
@@ -1147,7 +1265,11 @@ export function Family(ctx) {
                       className="link danger"
                       onClick={() => {
                         if (confirm("Revoke access now?"))
-                          ctx.mutate("members/" + m.id, {}, "DELETE");
+                          ctx.mutate(
+                            "members/" + m.id + "?revision=" + m.revision,
+                            {},
+                            "DELETE",
+                          );
                       }}
                     >
                       Revoke

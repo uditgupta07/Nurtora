@@ -31,6 +31,11 @@ def scan(fmt="PNG", count=1):
 
 
 class Documents(unittest.TestCase):
+    def revoke(self, person):
+        members = self.owner.get("/api/state").json()["family"]["members"]
+        rev = next(m["revision"] for m in members if m["id"] == person)
+        return self.owner.delete("/api/members/" + person + "?revision=" + rev)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -42,7 +47,9 @@ class Documents(unittest.TestCase):
         self.path = Path(temp.name) / "demo.sqlite"
         self.app = create_app(self.path, uid())
         self.owner = self.client()
-        self.child = self.demo(self.owner)["children"][0]["id"]
+        child = self.demo(self.owner)["children"][0]
+        self.child = child["id"]
+        self.revision = child["revision"]
         self.route = "/api/children/" + self.child + "/documents"
         self.form = {
             "title": "Private sample",
@@ -94,7 +101,10 @@ class Documents(unittest.TestCase):
             self.assertEqual(r.content, archive.read(ident + ".jpg"))
         self.assertEqual(409, self.owner.post(self.route, json=self.form).status_code)
         self.assertEqual(
-            200, self.owner.delete("/api/children/" + self.child).status_code
+            200,
+            self.owner.delete(
+                "/api/children/" + self.child + "?revision=" + self.revision
+            ).status_code,
         )
         with session(self.path) as db:
             self.assertIsNone(db.execute("SELECT 1 FROM health_documents").fetchone())
@@ -137,9 +147,7 @@ class Documents(unittest.TestCase):
                     403, other.post(self.route, json=self.form).status_code
                 )
                 self.assertEqual(403, other.delete(url).status_code)
-            self.assertEqual(
-                200, self.owner.delete("/api/members/" + person).status_code
-            )
+            self.assertEqual(200, self.revoke(person).status_code)
             self.assertEqual(404, other.get(url).status_code)
 
     def test_keys_snapshot_and_binding(self):
@@ -229,9 +237,7 @@ class Documents(unittest.TestCase):
         self.assertEqual(200, guest.post("/api/join", json={"code": code}).status_code)
 
         def revoked(content):
-            self.assertEqual(
-                200, self.owner.delete("/api/members/" + actor).status_code
-            )
+            self.assertEqual(200, self.revoke(actor).status_code)
             return b"fake", "test"
 
         with patch("server.documents.convert", side_effect=revoked):
@@ -258,9 +264,15 @@ class Documents(unittest.TestCase):
         record = next(r for r in result["records"] if r["title"] == "Visit")
         url = "/api/records/" + record["id"]
         self.assertEqual(
-            422, self.owner.patch(url, json={"data": {"headCm": None}}).status_code
+            422,
+            self.owner.patch(
+                url, json={"revision": record["revision"], "data": {"headCm": None}}
+            ).status_code,
         )
-        update = self.owner.patch(url, json={"data": {"headCm": None, "kg": 8}}).json()
+        update = self.owner.patch(
+            url,
+            json={"revision": record["revision"], "data": {"headCm": None, "kg": 8}},
+        ).json()
         self.assertEqual(
             {"kg": 8},
             next(r["data"] for r in update["records"] if r["id"] == record["id"]),

@@ -4,6 +4,9 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added owner cancellation of unredeemed invitations and fixed sibling selections for caregiver and viewer access. Removing a profile cancels affected codes and narrows active grants.
+- Required revisions for account settings, child and timeline edits and deletes, and member revocation. Direct API clients must send the current revision. The settings form keeps conflicting drafts available for review.
+
 - Added category-level access controls for caregiver and viewer invitations, with live permission changes for accepted members and enforcement across records, exports, routines, sleep timers and assistant context.
 - Added profile revision checks and permission-aware care reports, shared access notices and invitation controls.
 

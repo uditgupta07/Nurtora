@@ -248,10 +248,14 @@ export function Auth({ mutate, initial = "login" }) {
   );
 }
 export function Preferences({ ctx, onDone, setup = false }) {
-  const { user } = ctx.state,
-    p = user.preferences;
+  const [draft, setDraft] = useState(null);
+  const user = draft || ctx.state.user;
+  const p = user.preferences;
+  const stale = user.revision !== ctx.state.user.revision;
   return (
     <form
+      key={user.revision}
+      onChange={() => setDraft(user)}
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -259,7 +263,15 @@ export function Preferences({ ctx, onDone, setup = false }) {
           new FormData(e.currentTarget),
         );
         preferences.time = Number(preferences.time);
-        if (await ctx.mutate("user", { name, preferences }, "PATCH")) onDone();
+        const result = await ctx.mutate(
+          "user",
+          { name, preferences, revision: user.revision },
+          "PATCH",
+        );
+        if (result) {
+          setDraft(null);
+          onDone();
+        }
       }}
     >
       <Field
@@ -311,7 +323,18 @@ export function Preferences({ ctx, onDone, setup = false }) {
         defaultValue={p.goals}
         placeholder="What would make life easier?"
       />
-      <button className="btn">{setup ? "Continue" : "Save preferences"}</button>
+      {stale && (
+        <div role="alert">
+          Settings changed since you opened this form. Copy any edits you want
+          to keep before reloading.
+          <button type="button" className="link" onClick={() => setDraft(null)}>
+            Reload latest settings
+          </button>
+        </div>
+      )}
+      <button className="btn" disabled={stale}>
+        {setup ? "Continue" : "Save preferences"}
+      </button>
     </form>
   );
 }

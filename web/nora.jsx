@@ -238,8 +238,7 @@ function ShareAnswer({ message, close, toast }) {
 function Memory({ ctx, close }) {
   const prefs = ctx.state.user.preferences;
   const notes = ctx.records.filter((r) => r.kind === "memory" && r.mine);
-  const toggle = (key, on) =>
-    ctx.mutate("user", { preferences: { [key]: on } }, "PATCH");
+  const toggle = (key, on) => ctx.prefs({ [key]: on });
   return (
     <Modal title="Nora preferences" onClose={close}>
       <div className="stack">

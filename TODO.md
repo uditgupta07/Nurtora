@@ -2,7 +2,7 @@
 
 See [PROGRESS.md](PROGRESS.md#next-development-step) for current priorities and [docs/TRACKER.md](docs/TRACKER.md) for the full list.
 
-- Extend verified category sharing and profile conflict detection to arbitrary child sets, invitation cancellation and additional preference/versioned edits.
+- Extend conflict protection to subscription changes and assistant bookmarks. Evaluate per-record sharing and notification delivery.
 - Verify Google sign-in and SMTP with authorised configured credentials.
 - Obtain independent professional review of recipes, Indian vaccination guidance, growth references and regional health content.
 - Evaluate production document processing, managed encryption, key recovery, retention, privacy and security controls.

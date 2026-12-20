@@ -1417,3 +1417,31 @@ button.link,
 .bottomGrid:has(> .panel:only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.categoryFields {
+  min-width: 0;
+}
+.allChildren {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.categoryOption,
+.pendingInvite,
+.familyOverview .between > div:first-child {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pendingInvite {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.pendingInvite b:first-letter {
+  text-transform: uppercase;
+}
+.pendingInvite button {
+  justify-self: start;
+  min-height: 44px;
+}
