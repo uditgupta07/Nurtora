@@ -72,7 +72,7 @@ jobs:
                 sleep 1
               done
               python -m server.container --health
-              python -c "import http.client as h; c=h.HTTPConnection(\"127.0.0.1\",10000); c.request(\"GET\",\"/api/state\",headers={\"Host\":\"preview.onrender.com\"}); assert c.getresponse().status==401"
+              python -c "import http.client as h; c=h.HTTPConnection(\"127.0.0.1\",10000); c.request(\"GET\",\"/api/state\",headers={\"Host\":\"preview.onrender.com\",\"X-Forwarded-Proto\":\"https\"}); assert c.getresponse().status==401"
             '
       - name: Stop disposable runner stack
         if: always()
