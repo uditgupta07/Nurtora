@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Protected simulated plan changes across owner and operator sessions and private Nora bookmark and feedback edits across tabs. These writes now require the revision seen at edit time. Conflicts prompt review before resubmission.
+
 - Added owner cancellation of unredeemed invitations and fixed sibling selections for caregiver and viewer access. Removing a profile cancels affected codes and narrows active grants.
 - Required revisions for account settings, child and timeline edits and deletes, and member revocation. Direct API clients must send the current revision. The settings form keeps conflicting drafts available for review.
 

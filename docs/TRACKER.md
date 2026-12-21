@@ -53,7 +53,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Complete meal, learning, behaviour, emotional development, daily schedule and product or toy conversations | In progress | App libraries provide structured activities and meal examples. Broader conversation and product analysis remain open. |
 | Quick, detailed, scientific, simple and family answer styles | Tested | Controlled formatting and optional details. Scientific mode identifies public guidance. New evidence synthesis remains open. |
 | Direct response, explanation, actions, cautions, rationale, sources and professional boundaries | In progress | Included according to topic. Validate every template and language against a clinical rubric. |
-| Searchable history, saved answers, feedback, deletion and editable memories | Implemented | Private message and note records. API checks include ownership, feedback and deletion. |
+| Searchable history, saved answers, feedback, deletion and editable memories | Implemented | Private message and note records. API checks include ownership, feedback and deletion. Two-tab checks cover conflicting bookmark and feedback edits and the saved filter. |
 | Browser dictation and spoken replies | Requires external configuration | Compatible browser, mic permission and voices. Browser speech providers may process audio or text. |
 | Regional-language extension, image and document understanding | Planned | More localization resources, secure ingestion and media safety evaluation required. |
 | Local retrieval, deterministic risk checks, constrained generation and registry citations | Tested | Keyword retrieval and authored passages. See [AI safety](AI-SAFETY.md) for tested boundaries and misses. No unrestricted model advice. |
@@ -156,7 +156,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Credential verification, real scheduling, secure messaging, video and consultation payments | Planned | Licensed directory, secure collaboration, payment and operational governance required. |
 | Configurable Free, ₹199 Premium and ₹399 Family plan previews, monthly and annual cycles | Implemented | Build-time price settings. All demo capabilities stay accessible. |
 | Basic versus extended AI usage, meal planning, activities, learning, reports and multi-family entitlements | Planned | Enforce server-side tier permissions after billing and care-access review. Keep emergency resources free. |
-| Demo trial, coupon, subscription changes, expiry and cancellation | Tested | API trial and history coverage. Coupon and plan changes are synthetic. |
+| Demo trial, coupon, subscription changes, expiry and cancellation | Tested | Owner and operator conflict checks, draft recovery, trial and history coverage. Coupon and plan changes are synthetic. |
 | Actual payments, billing history, refunds, reconciliation, mobile-store billing | Planned | Integrate verified provider events and receipts. Local plan history records no payments. |
 | Separate admin console, account access, plan changes, feature flags and audit trail | Tested | Server console and API checks. Browser-level and operational access audits remain open. |
 | Recipe, activity, parenting, AI knowledge, health and source review queue | Tested | Drafts, decision history and separate reviewer credential. No automatic publication or credential verification. |

@@ -224,7 +224,29 @@ def record_access(kind, role, mine, write=False, categories=None):
     )
 
 
-def set_plan(db, family, plan, cycle, coupon="", trial=False):
+def subscription_snapshot(row):
+    sub = {key: row[key] for key in ("plan", "cycle", "coupon", "trialEnds")}
+    expired = bool(sub["trialEnds"] and sub["trialEnds"] <= stamp()[:10])
+    if expired:
+        sub.update(plan="Free", cycle="monthly", coupon="", trialEnds=None)
+    # A trial can expire without a database write.
+    sub["revision"] = digest(f"plan:{row['family']}:{row['edit_version']}:{expired}")
+    return sub
+
+
+def message_revision(row):
+    return digest(f"message:{row['id']}:{row['edit_version']}")
+
+
+def set_plan(db, family, plan, cycle, expected, coupon="", trial=False):
+    current = subscription_snapshot(
+        db.execute("SELECT * FROM subscriptions WHERE family=?", (family,)).fetchone()
+    )
+    check(
+        expected == current["revision"],
+        "The plan changed. Review the current plan before trying again.",
+        409,
+    )
     check(coupon in {"", "GROW20"}, "Unknown demo code.", 422)
     check(plan != "Free" or not (coupon or trial), "Select a paid plan first.", 422)
     until = None
@@ -239,7 +261,7 @@ def set_plan(db, family, plan, cycle, coupon="", trial=False):
         )
         until = (datetime.now(IST).date() + timedelta(days=14)).isoformat()
     db.execute(
-        "UPDATE subscriptions SET plan=?,cycle=?,coupon=?,trialEnds=?,changed=? WHERE family=?",
+        "UPDATE subscriptions SET edit_version=edit_version+1,plan=?,cycle=?,coupon=?,trialEnds=?,changed=? WHERE family=?",
         (plan, cycle, coupon, until, instant(), family),
     )
     db.execute(
@@ -390,17 +412,16 @@ def state(db, cookie):
                 "mode": m["mode"],
                 "style": m["style"],
                 "language": m["language"],
+                "revision": message_revision(m),
                 "saved": bool(m["saved"]),
                 "feedback": m["feedback"],
             }
         )
-    sub = dict(
-        db.execute(
-            "SELECT plan,cycle,coupon,trialEnds FROM subscriptions WHERE family=?", (f,)
-        ).fetchone()
+    sub = subscription_snapshot(
+        db.execute("SELECT * FROM subscriptions WHERE family=?", (f,)).fetchone()
     )
-    if sub["trialEnds"] and sub["trialEnds"] <= stamp()[:10]:
-        sub.update(plan="Free", cycle="monthly", coupon="", trialEnds=None)
+    if role != "owner":
+        sub.pop("revision")
     sub["history"] = (
         [
             dict(x)

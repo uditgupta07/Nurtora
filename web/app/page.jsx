@@ -359,7 +359,7 @@ export default function App() {
     window.history.replaceState(null, "", "/");
     go("Home", undefined, false);
   }
-  function mutate(path, data, method) {
+  function mutate(path, data, method, onConflict) {
     const send = async () => {
       ++generation.current;
       try {
@@ -381,6 +381,8 @@ export default function App() {
           state &&
           ((e.status === 409 &&
             (path === "user" ||
+              path === "subscription" ||
+              path.startsWith("messages/") ||
               path === "records" ||
               path.startsWith("records/") ||
               path.startsWith("children/") ||
@@ -388,6 +390,8 @@ export default function App() {
             ([403, 404].includes(e.status) &&
               (path === "records" ||
                 path.startsWith("records/") ||
+                path.startsWith("messages/") ||
+                path === "subscription" ||
                 path.startsWith("invitations/") ||
                 path.startsWith("members/") ||
                 path.startsWith("children/") ||
@@ -402,6 +406,7 @@ export default function App() {
               routeTo((r) => ({ ...r, nonce: r.nonce + 1 }));
             }
             setState(latest);
+            if (e.status === 409) onConflict?.();
           } catch {
             if (state) location.reload();
           }

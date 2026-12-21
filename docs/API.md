@@ -16,7 +16,7 @@ Most successful user mutations return the full active workspace snapshot. This k
   "family": {"id":"f","name":"Ananya’s family","role":"owner","members":[{"id":"u","name":"Ananya","role":"owner","expires":null}]},
   "children": [{"id":"c","name":"Mira","dob":"2026-04-20","profile":{"diet":"Vegetarian","allergies":[]}}],
   "records": [{"id":"r","childId":"c","kind":"sleep","at":"2026-12-20T10:00","title":"Morning nap","data":{"minutes":75},"author":"Ananya","mine":true}],
-  "subscription":{"plan":"Family","cycle":"monthly","coupon":"","trialEnds":null,"history":[]},
+  "subscription":{"revision":"<owner version>","plan":"Family","cycle":"monthly","coupon":"","trialEnds":null,"history":[]},
   "messages":[]
 }
 ```
@@ -60,9 +60,9 @@ Every path below starts with `/api`. Fields followed by a question mark are opti
 | POST /leave | Leaves a shared workspace and returns to the owned family. |
 | PATCH /members/{id}/access | Owner updates a caregiver or viewer's categories with categories (list or null) and the member revision from state. Optional childIds replaces the selection, null includes all current and future children and omission preserves scope. Role and expiry stay unchanged. Read family.childIds and members[].childIds for the selection. Legacy scope identifies only the first selected child. A stale revision returns 409. |
 | DELETE /members/{id} | Owner revokes an accepted invitation using the member revision in the revision query parameter. Missing or stale revisions return 409. Next read or write checks current membership. |
-| POST /subscription | plan of Free, Premium or Family. Optional cycle monthly or annual, coupon GROW20, trial boolean. One simulated 14-day trial per family. Free cancels. No transactions or paid access enforcement. |
+| POST /subscription | Owner only. Send revision from subscription.revision when the selection began. Missing or stale versions return 409 without a history entry. Send plan of Free, Premium or Family. Optional cycle monthly or annual, coupon GROW20, trial boolean. One simulated 14-day trial per family. Free cancels. No transactions or paid access enforcement. |
 | POST /nora | childId, question (1–4000 characters), mode? chat or myth, style?, language?, allowRemote?. Returns state with a private answer. |
-| PATCH or DELETE /messages/{id} | saved? boolean, feedback? string. Only the author can edit or erase a message while authorized for the family. |
+| PATCH or DELETE /messages/{id} | PATCH requires revision from the private message snapshot and accepts saved? boolean, feedback? string. Bookmark and feedback share one version per answer. Missing or stale versions return 409 after access checks. Deleted messages return 404. DELETE is unchanged. Only the author can edit or erase a message while authorized for the family. |
 
 Record types are enumerated in [storage.py](../server/storage.py). Common examples include feed with ml, sleep with minutes, task with subtitle and done, growth with kg and cm, expense with amount and memory with the private text in title. Data values are simple scalars, with string lists for ingredients and items. Limits and validation are defined in [family.py](../server/family.py).
 
@@ -80,7 +80,7 @@ Open [Operations](http://127.0.0.1:8000/api/admin). On first startup the server 
 | --- | --- |
 | GET /admin/overview | Counts, latest accounts, source catalog, review queue and history, controls, safety metadata and audit log |
 | PATCH /admin/accounts/{id} | Set enabled. Suspension revokes sessions. |
-| PATCH /admin/accounts/{id}/plan | Set a simulated plan for the owned family. |
+| PATCH /admin/accounts/{id}/plan | Send plan and revision from the selected overview account’s planRevision. Admin and owner changes share one version. Missing or stale versions return 409. Refresh and review before resubmitting. |
 | PATCH /admin/flags/{key} | Set enabled for external_ai, demo_access, new_invites or sample_recipes. The server can disable samples independently. |
 | POST /admin/recipes/{key}/submit | Submit the exact version from the operator catalogue. The server snapshots the recipe and takes it out of circulation pending a decision. |
 | PATCH /admin/recipes/{id}/release | The review ID identifies the precise edition. Supply status published or withdrawn and a reason in note. Returns 409 on stale or out-of-order transitions. |

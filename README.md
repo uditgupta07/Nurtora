@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-Start the server in another terminal. For the optional browser suite install Playwright locally in web with `npm install --no-save --package-lock=false playwright`, run `npx playwright install chromium --only-shell`, then run `node tests/browser.cjs` followed by `node tests/family.cjs`, `node tests/health.cjs` and `node tests/usability.cjs`. Set NURTORA_TEST_URL only for a different loopback port. This workspace already has a separate test runtime in the parent work directory.
+Start the server in another terminal. For the optional browser suite install Playwright locally in web with `npm install --no-save --package-lock=false playwright`, run `npx playwright install chromium --only-shell`, then run `node tests/browser.cjs` followed by `node tests/family.cjs`, `node tests/health.cjs` and `node tests/usability.cjs`. Set NURTORA_TEST_URL only for a different loopback port. For the two-tab conflict check, start a disposable local instance with a temporary NURTORA_ADMIN_TOKEN and run `node tests/conflicts.cjs` from web with that same environment. Never use a real operator credential. This workspace already has a separate test runtime in the parent work directory.
 
 ## Integrations and scope
 

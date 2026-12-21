@@ -338,7 +338,15 @@ export function Nora(ctx) {
     mic = useRef(null);
   const input = useRef(null),
     answerBox = useRef(null);
+  const [reportRevision, reviewReport] = useState(null);
+  const [conflict, setConflict] = useState(null);
   const message = messages.find((m) => m.id === active);
+  const status = message && (
+    <p style={{ overflowWrap: "anywhere" }}>
+      Latest bookmark: {message.saved ? "Saved" : "Not saved"}. Feedback:{" "}
+      {message.feedback || "None"}.
+    </p>
+  );
   const a = message?.answer;
 
   useEffect(() => {
@@ -468,8 +476,15 @@ export function Nora(ctx) {
     setDialog(null);
     if (!m) input.current?.focus();
   }
-  function update(data) {
-    return mutate("messages/" + message.id, data, "PATCH");
+  async function update(data, revision = message.revision) {
+    const result = await mutate(
+      "messages/" + message.id,
+      { ...data, revision },
+      "PATCH",
+      () => setConflict(message.id),
+    );
+    if (result) setConflict(null);
+    return result;
   }
   const history = (
     <MyHistory
@@ -572,6 +587,15 @@ export function Nora(ctx) {
                   onClick={() => update({ saved: !message.saved })}
                 />
               </div>
+              {conflict === message.id && (
+                <div className="panel" role="alert">
+                  <b>This answer changed elsewhere.</b>
+                  {status}
+                  <button className="link" onClick={() => setConflict(null)}>
+                    Continue with latest answer
+                  </button>
+                </div>
+              )}
               {a.verdict && <strong className="nrVerdict">{a.verdict}</strong>}
               <div
                 className={"nrText " + a.risk}
@@ -633,7 +657,11 @@ export function Nora(ctx) {
                     icon={ThumbsDown}
                     label="Report an issue"
                     on={!!message.feedback && message.feedback !== "helpful"}
-                    onClick={() => setDialog("report")}
+                    onClick={() => {
+                      toast("");
+                      reviewReport(message.revision);
+                      setDialog("report");
+                    }}
                   />
                   <Action
                     icon={Trash2}
@@ -769,7 +797,10 @@ export function Nora(ctx) {
             onSubmit={async (e) => {
               e.preventDefault();
               const feedback = new FormData(e.currentTarget).get("reason");
-              if (await update({ feedback })) {
+              if (
+                reportRevision === message.revision &&
+                (await update({ feedback }, reportRevision))
+              ) {
                 setDialog(null);
                 toast("Feedback saved");
               }
@@ -785,7 +816,26 @@ export function Nora(ctx) {
               <option>Unclear answer</option>
               <option>Not relevant</option>
             </select>
-            <button className="btn">
+            {reportRevision !== message.revision && (
+              <div className="panel stack" role="alert">
+                <b>This answer changed. Your feedback is still a draft.</b>
+                {status}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    reviewReport(message.revision);
+                    setConflict(null);
+                  }}
+                >
+                  Review my feedback
+                </button>
+              </div>
+            )}
+            <button
+              className="btn"
+              disabled={reportRevision !== message.revision}
+            >
               <Check size={18} /> Save feedback
             </button>
           </form>

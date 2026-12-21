@@ -14,7 +14,16 @@ from pydantic import Field
 from .auth import Input
 from .catalogue import LIBRARY, allow_samples, catalogue, snapshot, version
 from .nora_content import SOURCES
-from .storage import audit, check, instant, session, set_plan, throttle, uid
+from .storage import (
+    audit,
+    check,
+    instant,
+    session,
+    set_plan,
+    subscription_snapshot,
+    throttle,
+    uid,
+)
 
 router = APIRouter(prefix="/api/admin")
 ASSETS = Path(__file__).with_name("console")
@@ -67,6 +76,7 @@ class Flag(Input):
 
 
 class Plan(Input):
+    revision: str | None = None
     plan: Literal["Free", "Premium", "Family"]
 
 
@@ -98,9 +108,16 @@ def console(db):
         (SELECT COUNT(*) FROM reviews WHERE status='pending') pending""").fetchone()
     )
     accounts = rows("""SELECT u.id,u.name,u.demo,u.enabled,u.created,
-                   CASE WHEN s.trialEnds<=date('now','+330 minutes') THEN 'Free' ELSE s.plan END plan,s.cycle
+                   s.family,s.plan,s.cycle,s.coupon,s.trialEnds,s.edit_version
                    FROM users u JOIN families f ON f.owner=u.id JOIN subscriptions s ON s.family=f.id
                    WHERE u.verified ORDER BY u.rowid DESC LIMIT 150""")
+    for account in accounts:
+        plan = subscription_snapshot(account)
+        for key in ("family", "coupon", "trialEnds", "edit_version"):
+            account.pop(key)
+        account.update(
+            plan=plan["plan"], cycle=plan["cycle"], planRevision=plan["revision"]
+        )
     events = rows("SELECT action,actor,created FROM audit ORDER BY id DESC LIMIT 60")
     issues = rows("""SELECT m.id,m.at,json_extract(m.answer,'$.risk') risk,
        json_extract(m.answer,'$.provider') provider,
@@ -181,7 +198,7 @@ def change_plan(id: str, payload: Plan, req: Request):
     with session(req.app.state.db) as db:
         family = db.execute("SELECT id FROM families WHERE owner=?", (id,)).fetchone()
         check(family, "Unknown user.", 404)
-        set_plan(db, family["id"], payload.plan, "monthly")
+        set_plan(db, family["id"], payload.plan, "monthly", payload.revision)
         audit(db, None, "admin.plan." + id[:8])
         return console(db)
 

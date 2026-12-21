@@ -13,6 +13,7 @@ from .storage import (
     check,
     child_access,
     member_categories,
+    message_revision,
     session,
     stamp,
     state,
@@ -33,6 +34,7 @@ class Prompt(Input):
 
 
 class Feedback(Input):
+    revision: str | None = None
     saved: bool | None = None
     feedback: str | None = Field(default=None, max_length=240)
 
@@ -115,7 +117,7 @@ def ask(payload: Prompt, req: Request):
 def own_message(db, token, id):
     user, family, _ = account(db, token)
     row = db.execute(
-        """SELECT m.saved,m.feedback,m.child FROM messages m JOIN children c ON c.id=m.child
+        """SELECT m.id,m.edit_version,m.saved,m.feedback,m.child FROM messages m JOIN children c ON c.id=m.child
                       WHERE m.id=? AND m.user=? AND c.family=?""",
         (id, user, family),
     ).fetchone()
@@ -128,8 +130,13 @@ def own_message(db, token, id):
 def mark(id: str, payload: Feedback, req: Request):
     with session(req.app.state.db) as db:
         user, row = own_message(db, cookie(req), id)
+        check(
+            payload.revision == message_revision(row),
+            "This answer changed. Review the latest bookmark and feedback before trying again.",
+            409,
+        )
         db.execute(
-            "UPDATE messages SET saved=?,feedback=? WHERE id=?",
+            "UPDATE messages SET edit_version=edit_version+1,saved=?,feedback=? WHERE id=?",
             (
                 row["saved"] if payload.saved is None else payload.saved,
                 row["feedback"] if payload.feedback is None else payload.feedback,

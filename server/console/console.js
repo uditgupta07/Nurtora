@@ -112,6 +112,19 @@ async function call(path, payload, method = "PATCH", secret = "") {
     });
     const data = await response.json();
     if (!response.ok) {
+      if (response.status === 409 && path.endsWith("/plan") && token) {
+        $("notice").replaceChildren(
+          node(
+            "span",
+            "Plan changed elsewhere. Your selection of " +
+              payload.plan +
+              " was not saved. ",
+          ),
+          button("Review current plans", () => call("/overview")),
+        );
+        $("notice").scrollIntoView({ block: "center" });
+        return;
+      }
       if (response.status === 401) lock();
       throw Error(data.error || "Request failed.");
     }
@@ -121,6 +134,7 @@ async function call(path, payload, method = "PATCH", secret = "") {
     $("workspace").hidden = $("lock").hidden = false;
     $("notice").textContent = payload ? "Changes saved." : "";
     render();
+    return true;
   } catch (error) {
     $("notice").textContent = error.message;
     $("notice").scrollIntoView({ block: "center" });
@@ -178,8 +192,18 @@ function render() {
         "aria-label",
         "Demo plan for " + a.id.slice(0, 8),
       );
-      plan.lastChild.onchange = (e) =>
-        call("/accounts/" + a.id + "/plan", { plan: e.target.value });
+      plan.lastChild.onchange = async (e) => {
+        const select = e.target;
+        select.disabled = true;
+        const saved = await call("/accounts/" + a.id + "/plan", {
+          plan: select.value,
+          revision: a.planRevision,
+        });
+        if (!saved) {
+          select.value = a.plan;
+          select.disabled = false;
+        }
+      };
       line(
         card,
         a.name + " · " + a.id.slice(0, 8),

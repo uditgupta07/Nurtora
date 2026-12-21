@@ -606,8 +606,9 @@ class TestWorkspace(unittest.TestCase):
         self.assertFalse(any(r["childId"] == saved["id"] for r in remaining["records"]))
 
     def test_plan_trial_coupon_history_and_cleanup(self):
-        self.demo()
+        base = self.demo()
         trial = {
+            "revision": base["subscription"]["revision"],
             "plan": "Premium",
             "cycle": "annual",
             "trial": True,
@@ -616,11 +617,23 @@ class TestWorkspace(unittest.TestCase):
         data = self.ok(self.c.post("/api/subscription", json=trial))["subscription"]
         self.assertTrue(data["trialEnds"])
         self.assertEqual("GROW20", data["history"][0]["coupon"])
+        trial["revision"] = data["revision"]
         self.assertEqual(409, self.c.post("/api/subscription", json=trial).status_code)
         with session(self.path) as db:
             db.execute("UPDATE subscriptions SET trialEnds='2000-01-01'")
         self.assertEqual(
             "Free", self.ok(self.c.get("/api/state"))["subscription"]["plan"]
+        )
+        self.assertEqual(
+            409,
+            self.c.post(
+                "/api/subscription",
+                json={"plan": "Family", "revision": data["revision"]},
+            ).status_code,
+        )
+        self.assertEqual(
+            data["history"],
+            self.ok(self.c.get("/api/state"))["subscription"]["history"],
         )
         self.assertEqual(0, cleanup(self.path, 0, True))
         self.ok(self.c.post("/api/logout"))
@@ -727,6 +740,10 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual([], shared["messages"])
         self.assertEqual([], shared["timers"])
         self.assertNotIn(second, member.get("/api/export").text)
+        self.assertEqual(
+            404,
+            member.patch("/api/messages/" + private, json={"saved": True}).status_code,
+        )
         self.assertEqual(404, member.delete("/api/messages/" + private).status_code)
         self.assertEqual(404, member.post("/api/records", json=record).status_code)
         self.assertEqual(
@@ -840,6 +857,195 @@ class TestWorkspace(unittest.TestCase):
             other["family"]["id"], self.ok(member.get("/api/state"))["family"]["id"]
         )
 
+    def test_upgrade_plan_and_answer_versions(self):
+        import shutil
+        from . import storage
+
+        prior = self.path.parent / "prior"
+        migrations = prior / "migrations"
+        migrations.mkdir(parents=True)
+        for file in Path(storage.__file__).with_name("migrations").glob("*.sql"):
+            if file.name < "012":
+                shutil.copy(file, migrations)
+        path = prior / "existing.db"
+        with patch.object(storage, "__file__", str(prior / "storage.py")):
+            storage.initialize(path)
+        with session(path) as db:
+            owner = storage.new_family(db, "Demo", "demo@example.test", demo=True)
+            storage.seed(db, owner)
+            child, family = db.execute("SELECT id,family FROM children").fetchone()
+            db.execute(
+                "INSERT INTO sessions VALUES(?,?,?)",
+                (digest("test"), owner, storage.instant() + 300),
+            )
+            db.execute(
+                "UPDATE subscriptions SET cycle='annual',coupon='GROW20' WHERE family=?",
+                (family,),
+            )
+            db.execute(
+                "INSERT INTO plan_changes(family,plan,cycle,coupon,at) VALUES(?,'Family','annual','GROW20',?)",
+                (family, storage.stamp()),
+            )
+            db.execute(
+                """INSERT INTO messages VALUES(?,?,?,?,'Play?','{}','chat','Quick answer','English',1,'helpful')""",
+                (uid(), child, owner, storage.stamp()),
+            )
+        for _ in range(2):
+            storage.initialize(path)
+            with session(path) as db:
+                result = storage.state(db, "test")
+                self.assertEqual(
+                    "ok", db.execute("PRAGMA integrity_check").fetchone()[0]
+                )
+                self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
+            sub = result["subscription"]
+            answer = result["messages"][0]
+            self.assertEqual("annual", sub["cycle"])
+            self.assertEqual("GROW20", sub["history"][0]["coupon"])
+            self.assertTrue(answer["saved"])
+            self.assertEqual("helpful", answer["feedback"])
+            self.assertTrue(answer["revision"] and sub["revision"])
+
+    def test_owner_and_operator_share_one_plan_version(self):
+        base = self.demo()
+        other = self.client()
+        independent = self.demo(other)["subscription"]
+        original = base["subscription"]
+        route = "/api/admin/accounts/" + base["user"]["id"] + "/plan"
+
+        def admin(**data):
+            return self.c.patch(route, json=data, headers=self.headers)
+
+        def current():
+            return self.ok(self.c.get("/api/state"))["subscription"]
+
+        def change(**data):
+            return self.c.post("/api/subscription", json=data)
+
+        self.assertEqual(401, self.c.patch(route, json={"plan": "Free"}).status_code)
+        self.assertEqual(409, admin(plan="Free").status_code)
+        self.assertEqual(409, change(plan="Free").status_code)
+        self.assertEqual(original, current())
+        premium = self.ok(
+            change(
+                plan="Premium",
+                cycle="annual",
+                coupon="grow20",
+                revision=original["revision"],
+            )
+        )["subscription"]
+        self.assertEqual(
+            409, admin(plan="Free", revision=original["revision"]).status_code
+        )
+        self.assertEqual(premium, current())
+        accounts = self.ok(admin(plan="Family", revision=premium["revision"]))[
+            "accounts"
+        ]
+        account = next(a for a in accounts if a["id"] == base["user"]["id"])
+        restored = current()
+        self.assertEqual(account["planRevision"], restored["revision"])
+        self.assertEqual("Family", restored["plan"])
+        self.assertEqual(
+            ["Family", "Premium"], [r["plan"] for r in restored["history"]]
+        )
+        for stale in [original, premium, independent]:
+            self.assertEqual(
+                409, change(plan="Free", revision=stale["revision"]).status_code
+            )
+        self.assertEqual(restored, current())
+        self.assertEqual(independent, self.ok(other.get("/api/state"))["subscription"])
+        cancelled = self.ok(change(plan="Free", revision=restored["revision"]))[
+            "subscription"
+        ]
+        self.assertEqual("Free", cancelled["plan"])
+        self.assertEqual(3, len(cancelled["history"]))
+
+    def test_bookmarks_and_feedback_are_versioned_per_answer(self):
+        base = self.demo()
+
+        def ask():
+            return self.ok(
+                self.c.post(
+                    "/api/nora",
+                    json={
+                        "question": "Play ideas?",
+                        "childId": base["children"][0]["id"],
+                    },
+                )
+            )["messages"][0]
+
+        first, other = ask(), ask()
+
+        def mark(m, **fields):
+            return self.c.patch(
+                "/api/messages/" + m["id"],
+                json={"revision": m.get("revision"), **fields},
+            )
+
+        def read(m):
+            return next(
+                row
+                for row in self.ok(self.c.get("/api/state"))["messages"]
+                if row["id"] == m["id"]
+            )
+
+        self.assertEqual(
+            409,
+            self.c.patch(
+                "/api/messages/" + first["id"], json={"saved": True}
+            ).status_code,
+        )
+        self.ok(mark(first, saved=True))
+        self.assertEqual(409, mark(first, feedback="Stale").status_code)
+        self.ok(mark(read(first), saved=False))
+        self.assertEqual(409, mark(first, saved=True).status_code)
+        previous = read(first)
+        self.ok(mark(previous, feedback="Unclear answer"))
+        self.assertEqual(409, mark(previous, saved=True).status_code)
+        self.ok(mark(read(first), saved=True))
+        self.assertEqual("Unclear answer", read(first)["feedback"])
+        self.assertTrue(read(first)["saved"])
+        self.ok(mark(other, saved=True))
+        last = read(first)
+        self.ok(self.c.delete("/api/messages/" + first["id"]))
+        self.assertEqual(404, mark(last, feedback="helpful").status_code)
+        self.assertEqual(
+            [other["id"]],
+            [m["id"] for m in self.ok(self.c.get("/api/state"))["messages"]],
+        )
+
+    def test_revoked_message_edits_do_not_reveal_revision(self):
+        base = self.demo()
+        guest = self.client()
+        person = self.demo(guest)["user"]["id"]
+        code = self.ok(self.c.post("/api/invite", json={"role": "viewer"}))[
+            "inviteCode"
+        ]
+        shared = self.ok(guest.post("/api/join", json={"code": code}))
+        self.assertNotIn("revision", shared["subscription"])
+        m = self.ok(
+            guest.post(
+                "/api/nora",
+                json={"childId": base["children"][0]["id"], "question": "Play?"},
+            )
+        )["messages"][0]
+        route = "/api/messages/" + m["id"]
+        self.assertEqual(404, self.c.patch(route, json={"saved": True}).status_code)
+        grant = next(
+            g
+            for g in self.ok(self.c.get("/api/state"))["family"]["members"]
+            if g["id"] == person
+        )
+        self.ok(
+            self.c.delete("/api/members/" + person + "?revision=" + grant["revision"])
+        )
+        self.assertEqual(
+            404,
+            guest.patch(
+                route, json={"saved": True, "revision": m["revision"]}
+            ).status_code,
+        )
+
     def test_nora_private_history_feedback_and_delete(self):
         s = self.demo()
         q = {
@@ -854,7 +1060,12 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual("urgent", m["answer"]["risk"])
         self.assertTrue(m["answer"]["sources"])
         route = "/api/messages/" + m["id"]
-        s = self.ok(self.c.patch(route, json={"saved": True, "feedback": "flagged"}))
+        s = self.ok(
+            self.c.patch(
+                route,
+                json={"revision": m["revision"], "saved": True, "feedback": "flagged"},
+            )
+        )
         self.assertTrue(s["messages"][0]["saved"])
         overview = self.ok(self.c.get("/api/admin/overview", headers=self.headers))
         self.assertEqual("urgent", overview["issues"][0]["risk"])
@@ -875,7 +1086,13 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual(200, c.get("/api/admin").status_code)
         self.assertEqual(200, c.get("/api/admin/console.js").status_code)
         admin_path = "/api/admin/accounts/" + s["user"]["id"]
-        self.ok(c.patch(admin_path + "/plan", json={"plan": "Premium"}, headers=h))
+        self.ok(
+            c.patch(
+                admin_path + "/plan",
+                json={"revision": s["subscription"]["revision"], "plan": "Premium"},
+                headers=h,
+            )
+        )
         self.assertEqual(
             "Premium", self.ok(c.get("/api/state"))["subscription"]["plan"]
         )

@@ -88,6 +88,7 @@ class Join(Input):
 
 
 class Subscription(Input):
+    revision: str | None = None
     plan: Literal["Free", "Premium", "Family"]
     cycle: Literal["monthly", "annual"] = "monthly"
     trial: bool = False
@@ -560,6 +561,7 @@ def subscription(payload: Subscription, req: Request):
             family,
             payload.plan,
             payload.cycle,
+            payload.revision,
             payload.coupon.strip().upper(),
             payload.trial,
         )

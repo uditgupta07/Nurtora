@@ -351,7 +351,10 @@ function amount(plan, cycle, coupon) {
   const charge = coupon === "GROW20" ? Math.round(base * 80) / 100 : base;
   return "₹" + charge.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
-function ConfirmPlan({ ctx, plan, cycle, close, usedTrial }) {
+function ConfirmPlan({ ctx, plan, cycle, close, usedTrial, initialRevision }) {
+  const current = ctx.state.subscription;
+  const [revision, review] = useState(initialRevision);
+  const stale = revision !== current.revision;
   const [code, setCode] = useState("");
   const [trial, setTrial] = useState(false);
   const coupon = code.trim().toUpperCase();
@@ -360,6 +363,7 @@ function ConfirmPlan({ ctx, plan, cycle, close, usedTrial }) {
   const period = free ? "monthly" : cycle;
   async function confirm() {
     const result = await ctx.mutate("subscription", {
+      revision,
       plan: plan.plan,
       cycle: period,
       ...(coupon && !trial ? { coupon } : {}),
@@ -424,7 +428,36 @@ function ConfirmPlan({ ctx, plan, cycle, close, usedTrial }) {
             </h2>
           </>
         )}
-        <Pending disabled={!trial && invalid} onClick={confirm}>
+        {stale && (
+          <div className="panel stack" role="alert">
+            <b>The family plan changed.</b>
+            <p>
+              Current plan: {current.plan} · {current.cycle}
+              {current.trialEnds && " · trial ends " + current.trialEnds}
+              {current.coupon && " · " + current.coupon}. Your selection has not
+              been saved.
+            </p>
+            {trial && usedTrial && (
+              <p>
+                The family trial has already been used. Review the price before
+                confirming.
+              </p>
+            )}
+            <button
+              className="btn secondary"
+              onClick={() => {
+                if (usedTrial) setTrial(false);
+                review(current.revision);
+              }}
+            >
+              Review my selection
+            </button>
+          </div>
+        )}
+        <Pending
+          disabled={stale || (trial && usedTrial) || (!trial && invalid)}
+          onClick={confirm}
+        >
           {free
             ? "Switch to Free"
             : trial
@@ -437,7 +470,16 @@ function ConfirmPlan({ ctx, plan, cycle, close, usedTrial }) {
 }
 export function Subscription(ctx) {
   const current = ctx.state.subscription;
-  const [cycle, setCycle] = useState(current.cycle);
+  const [selection, setSelection] = useState(null);
+  const cycle = selection?.cycle ?? current.cycle;
+  function choose(plan) {
+    ctx.toast("");
+    setPending({
+      plan,
+      cycle,
+      revision: selection?.revision ?? current.revision,
+    });
+  }
   const [pending, setPending] = useState(null);
   const history = current.history || [];
   const usedTrial =
@@ -457,7 +499,7 @@ export function Subscription(ctx) {
                 : current.cycle}
           </h2>
           {ctx.owner && current.plan !== "Free" && (
-            <button className="link" onClick={() => setPending(plans[0])}>
+            <button className="link" onClick={() => choose(plans[0])}>
               Cancel plan
             </button>
           )}
@@ -485,7 +527,9 @@ export function Subscription(ctx) {
             <button
               key={period}
               aria-pressed={cycle === period}
-              onClick={() => setCycle(period)}
+              onClick={() =>
+                setSelection({ cycle: period, revision: current.revision })
+              }
             >
               {period === "monthly" ? "Monthly" : "Annual"}
             </button>
@@ -528,7 +572,7 @@ export function Subscription(ctx) {
                 <button
                   className={"btn" + (selected ? " secondary" : "")}
                   disabled={selected}
-                  onClick={() => setPending(plan)}
+                  onClick={() => choose(plan)}
                 >
                   {selected
                     ? "Current plan"
@@ -564,10 +608,14 @@ export function Subscription(ctx) {
       {pending && (
         <ConfirmPlan
           ctx={ctx}
-          plan={pending}
-          cycle={cycle}
+          plan={pending.plan}
+          initialRevision={pending.revision}
+          cycle={pending.cycle}
           usedTrial={usedTrial}
-          close={() => setPending(null)}
+          close={() => {
+            setPending(null);
+            setSelection(null);
+          }}
         />
       )}
     </div>

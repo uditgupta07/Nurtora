@@ -2,7 +2,7 @@
 
 See [PROGRESS.md](PROGRESS.md#next-development-step) for current priorities and [docs/TRACKER.md](docs/TRACKER.md) for the full list.
 
-- Extend conflict protection to subscription changes and assistant bookmarks. Evaluate per-record sharing and notification delivery.
+- Implement owner-controlled per-record restrictions within existing child and category permissions. Start with shared notes and verify exports, handovers and Nora context. Then evaluate notification delivery.
 - Verify Google sign-in and SMTP with authorised configured credentials.
 - Obtain independent professional review of recipes, Indian vaccination guidance, growth references and regional health content.
 - Evaluate production document processing, managed encryption, key recovery, retention, privacy and security controls.
