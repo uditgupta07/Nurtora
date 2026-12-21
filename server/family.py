@@ -227,6 +227,10 @@ def change_user(payload: UserPatch, req: Request):
                 (payload.name + "’s family", user),
             )
         if payload.preferences is not None:
+            check(
+                not (req.app.state.hosted and payload.preferences.get("allowRemote")),
+                "Online planning is disabled in this demo.",
+            )
             validate_fields(payload.preferences, "preferences")
             old = json.loads(
                 db.execute(

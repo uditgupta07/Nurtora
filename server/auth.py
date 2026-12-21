@@ -88,8 +88,13 @@ def hash_password(password, salt=None):
     return salt + ":" + key.hex()
 
 
+PREVIEW_COOKIE = "__Host-nurtora"
+
+
 def cookie(request):
-    return request.cookies.get(COOKIE, "")
+    return request.cookies.get(
+        PREVIEW_COOKIE if request.app.state.hosted else COOKIE, ""
+    )
 
 
 def set_cookie(response, name, value, ttl):
@@ -114,7 +119,7 @@ def limit(req, scope, email="", attempts=8):
 def login_user(db, req, response, user):
     now = instant()
     token = secrets.token_urlsafe(32)
-    ttl = 7 * 86400
+    ttl = 4 * 3600 if req.app.state.hosted else 7 * 86400
     db.execute(
         "DELETE FROM sessions WHERE expires<=? OR digest=?", (now, digest(cookie(req)))
     )
@@ -123,7 +128,18 @@ def login_user(db, req, response, user):
     db.execute("DELETE FROM invitations WHERE valid_until<=?", (now,))
     db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), user, now + ttl))
     audit(db, user, "session.started")
-    set_cookie(response, COOKIE, token, ttl)
+    if req.app.state.hosted:
+        response.set_cookie(
+            PREVIEW_COOKIE,
+            token,
+            httponly=True,
+            secure=True,
+            samesite="strict",
+            path="/",
+            max_age=ttl,
+        )
+    else:
+        set_cookie(response, COOKIE, token, ttl)
     return state(db, token)
 
 
@@ -286,6 +302,11 @@ def login(payload: Login, req: Request, response: Response):
 def logout(req: Request, response: Response):
     with session(req.app.state.db) as db:
         db.execute("DELETE FROM sessions WHERE digest=?", (digest(cookie(req)),))
+    if req.app.state.hosted:
+        response.delete_cookie(
+            PREVIEW_COOKIE, path="/", secure=True, httponly=True, samesite="strict"
+        )
+        return {"ok": True}
     response.delete_cookie(COOKIE, path="/api")
     return {"ok": True}
 
@@ -300,6 +321,11 @@ def delete_account(req: Request, response: Response):
             (user,),
         )
         db.execute("DELETE FROM users WHERE id=?", (user,))
+    if req.app.state.hosted:
+        response.delete_cookie(
+            PREVIEW_COOKIE, path="/", secure=True, httponly=True, samesite="strict"
+        )
+        return {"ok": True}
     response.delete_cookie(COOKIE, path="/api")
     response.delete_cookie(DEVICE, path="/api")
     return {"ok": True}

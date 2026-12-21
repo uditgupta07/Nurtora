@@ -284,7 +284,7 @@ function Memory({ ctx, close }) {
             information out of notes.
           </p>
         )}
-        {ctx.parent && (
+        {ctx.parent && !ctx.state.hosted && (
           <>
             <Toggle
               label="Allow online play planning"
@@ -351,8 +351,10 @@ export function Nora(ctx) {
 
   useEffect(() => {
     setSpeech({
-      listen: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
-      read: !!window.speechSynthesis,
+      listen:
+        !state.hosted &&
+        !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+      read: !state.hosted && !!window.speechSynthesis,
     });
     if (focus?.send && !queued.current) {
       queued.current = true;

@@ -772,7 +772,7 @@ export function Health(ctx) {
                 : ["appointment", "reminder"]
             }
           >
-            {ctx.parent && (
+            {ctx.parent && !ctx.state.hosted && (
               <button
                 onClick={() => {
                   const folder = document.querySelector(".documents");
@@ -812,7 +812,7 @@ export function Health(ctx) {
             </section>
           </div>
           <div className="stack">
-            {ctx.parent && <Documents ctx={ctx} />}
+            {ctx.parent && !ctx.state.hosted && <Documents ctx={ctx} />}
             <section className="panel stack">
               <div className="between wrap">
                 <h2>Care reminders</h2>

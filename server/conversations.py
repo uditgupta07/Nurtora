@@ -81,7 +81,8 @@ def ask(payload: Prompt, req: Request):
         preferences=prefs,
         memory=memory,
         allow_remote=bool(
-            enabled
+            not req.app.state.hosted
+            and enabled
             and payload.allowRemote
             and prefs.get("allowRemote") is True
             and role in {"owner", "parent"}

@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added a protected Render demo configuration with temporary fictional families, restricted integrations, secure sessions and separate local HTTPS and container checks.
+
 - Protected simulated plan changes across owner and operator sessions and private Nora bookmark and feedback edits across tabs. These writes now require the revision seen at edit time. Conflicts prompt review before resubmission.
 
 - Added owner cancellation of unredeemed invitations and fixed sibling selections for caregiver and viewer access. Removing a profile cancels affected codes and narrows active grants.

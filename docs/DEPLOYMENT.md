@@ -1,5 +1,18 @@
 # Local delivery and recovery
 
+## Temporary Render demo
+
+Use the private main branch with [render.yaml](../render.yaml). This is a disposable fictional-data preview for invited adults, separate from local development and production. Never upload a local database, .env, document key, operator token or other credentials.
+
+1. Check the target workspace's [free allowance](https://render.com/docs/free) and Billing page before creating resources. Use a free workspace without a payment method or with overages blocked. Stop if payment, additional capacity or chargeable usage would be required. Free compute sleeps after 15 minutes without inbound traffic and cold starts can take about a minute. The 750 free instance hours per month, build minutes and outbound bandwidth are shared. Build and bandwidth overages can incur charges on a billed workspace.
+2. Connect [GitHub](https://render.com/docs/git-provider) for only this private repository. In Render choose New → Blueprint, select uditgupta07/Nurtora, main and render.yaml. Review the plan for one Free Docker web service, no disk or database add-on. Apply only after CI passes. Render generates NURTORA_DEMO_CODE and supplies PORT and RENDER_EXTERNAL_HOSTNAME. Keep the assigned onrender.com host. Do not override the startup command or attach a custom domain.
+3. The [Render proxy](https://render.com/docs/web-services) redirects HTTP to HTTPS. Only deploy behind that proxy. The single container listens on 0.0.0.0 and serves the frontend and API together. Missing or invalid host or secret stops startup. Render markers also activate protection independently of the demo flag. GET /api/health checks the static build and SQLite. The operator console, identity routes, API docs, documents, browser speech and external AI are disabled. No mail, real charges or consultations.
+4. Before sharing, verify HTTPS, a fresh private window showing only the access form, a rejected wrong code, an unauthenticated 401 from /api/state and a successful login. Check the seeded dashboard, Nutrition, Development, Nora and Family. Confirm a second browser receives a separate family and End demo returns to the gate. Use the generated code from the service's Environment panel privately. Share the HTTPS URL and code separately with trusted testers. Never put the code in a URL, screenshot, log or repository.
+5. One shared code admits anyone who has it. Each entry creates a new fictional family with a four-hour Secure, HttpOnly, Strict cookie. Testers can intentionally join another sample family with a separate family invite. Access attempts are capped at 30 per five minutes across the service and authenticated API use at 180 requests per minute per user. End demo invalidates that session. Reset all access by replacing the code with a new random 32-byte base64 value and redeploying. Every process starts with an empty temporary database. Restart, spin-down and redeploy lose sample work and invalidate previous sessions.
+6. [Automatic deployments](https://render.com/docs/blueprint-spec) are configured after main checks pass. To repeat a verified release use Manual Deploy → Deploy latest commit. Review usage first. To stop, suspend the web service in Render. To remove it, disconnect the Blueprint sync, delete the web service from Settings and check the workspace for remaining resources. Removing only a Blueprint can leave its service running.
+
+For a local test after building web and installing Playwright with Chromium, run `python scripts/test_preview.py` from the repository root. It creates a short-lived test certificate and code, maps a test hostname to loopback inside Chromium and stops the server afterwards. It does not verify Render's actual domain, certificate, build quota or GitHub connection.
+
 ## Running and configuration
 
 Use [the README](../README.md) for the prebuilt Windows launch and source build. The project uses environment variables. [The example](../.env.example) is a list of inputs, not an automatically loaded secrets file. Keep secrets in the parent process or a secret manager. Only NEXT_PUBLIC_PREMIUM_INR and NEXT_PUBLIC_FAMILY_INR are frontend inputs. They require a rebuild.
@@ -11,7 +24,7 @@ Use [the README](../README.md) for the prebuilt Windows launch and source build.
 
 ## Container path
 
-Build from the project root with `docker compose up --build`. The multi-stage Dockerfile runs web tests and exports the Next client. Compose maps only loopback port 8000 and uses a named data volume. Keep the volume across `docker compose down`. Inspect the service with `docker compose ps` and the local health path. The CI workflow uses a disposable runner database. Docker and hosted CI were unavailable in the development environment. Verify Linux builds, volume ownership and clean installs before relying on this path.
+Build from the project root with `docker compose up --build`. The multi-stage Dockerfile runs web tests and exports the Next client. Compose maps only loopback port 8000 and uses a named data volume. Keep the volume across `docker compose down`. Inspect the service with `docker compose ps` and the local health path. The CI workflow uses a disposable runner database. GitHub Actions verifies the Linux Docker build, local Compose startup and protected container startup with a Render-style port and host.
 
 ## Encrypted local recovery drill
 

@@ -593,7 +593,11 @@ export function Switcher(ctx) {
           <LinkRow
             icon={LogOut}
             title={
-              ctx.state.user.demo ? "Sign in or create account" : "Sign out"
+              ctx.state.hosted
+                ? "End demo"
+                : ctx.state.user.demo
+                  ? "Sign in or create account"
+                  : "Sign out"
             }
             onClick={() => ctx.logout()}
           />
@@ -641,32 +645,36 @@ export function SettingsPage(ctx) {
           <div className="panel stack">
             <h2>Data & consent</h2>
             <p>
-              The local server stores family details and care logs until
-              deleted. Control who sees shared care in Family. Use fictional
-              data only.
+              {ctx.state.hosted
+                ? "This temporary demo can reset at any time. Use fictional details only. Documents and online AI are disabled."
+                : "The local server stores family details and care logs until deleted. Control who sees shared care in Family. Use fictional data only."}
             </p>
             <Toggle
               label="Let Nora use my history & memory"
               on={p.memoryEnabled}
               onChange={(v) => prefs({ memoryEnabled: v })}
             />
-            <Toggle
-              label="Allow optional AI play suggestions"
-              on={p.allowRemote}
-              onChange={(v) => prefs({ allowRemote: v })}
-            />
-            <small>
-              If a provider is configured, eligible play requests can send
-              general activity tags to OpenAI. Health responses stay local. Turn
-              off access here to withdraw it.
-            </small>
+            {!ctx.state.hosted && (
+              <>
+                <Toggle
+                  label="Allow optional AI play suggestions"
+                  on={p.allowRemote}
+                  onChange={(v) => prefs({ allowRemote: v })}
+                />
+                <small>
+                  If a provider is configured, eligible play requests can send
+                  general activity tags to OpenAI. Health responses stay local.
+                  Turn off access here to withdraw it.
+                </small>
+              </>
+            )}
             <button className="link" onClick={() => go("Ask AI")}>
               Manage chats & memories <ChevronRight size={16} />
             </button>
             <a className="link" href="/api/export" download>
               Export my data (JSON)
             </a>
-            {ctx.parent && (
+            {ctx.parent && !ctx.state.hosted && (
               <small>
                 Health documents are separate.{" "}
                 <button
@@ -683,7 +691,11 @@ export function SettingsPage(ctx) {
               onClick={() => go("Subscription")}
             />
             <button className="btn secondary" onClick={() => logout()}>
-              {user.demo ? "Sign in or create account" : "Sign out"}
+              {ctx.state.hosted
+                ? "End demo"
+                : user.demo
+                  ? "Sign in or create account"
+                  : "Sign out"}
             </button>
             <button
               className="link danger"

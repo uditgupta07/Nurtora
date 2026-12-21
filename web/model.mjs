@@ -79,7 +79,13 @@ export async function api(path, body, method = body ? "POST" : "GET") {
   } catch {
     throw new Error("Connection lost. Check the local server and try again.");
   }
+  const hosted = r.headers.get("X-Nurtora-Demo") === "1";
+  if (hosted && r.status === 401) {
+    location.replace("/");
+    throw new Error("Demo session ended.");
+  }
   const data = await r.json().catch(() => null);
+  if (hosted && data?.user) data.hosted = true;
   if (!r.ok || !data)
     throw Object.assign(
       new Error(

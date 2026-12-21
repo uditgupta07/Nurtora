@@ -31,3 +31,10 @@
 **/admin-token
 **/node_modules/**
 **/__pycache__/**
+
+**/*.key
+**/*.pem
+**/*.enc
+**/secrets/**
+**/credentials/**
+**/*.log

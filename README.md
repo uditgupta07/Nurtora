@@ -4,6 +4,10 @@
 
 Nurtora is an India-first parenting companion. This repository contains an interactive, local demonstration for adult caregivers. The most complete path covers ages 6–12 months. Use fictional details only. The recipes, health content and translations await independent professional review. The app cannot provide medical care.
 
+## Temporary invitation demo
+
+The [Render Blueprint](render.yaml) runs a single Free Docker service with a generated access code. Follow [setup, verification and shutdown](docs/DEPLOYMENT.md#temporary-render-demo). Only the invitation screen and minimal health check are public. Use fictional details only. Each sign-in starts a fresh family. Samples can disappear on restart, redeploy or idle spin-down. No real accounts, uploads, remote AI or operator console are enabled in this mode. The local app retains its existing features.
+
 ## Open this Windows workspace
 
 Double-click **[Start Nurtora.cmd](Start%20Nurtora.cmd)**. The packaged preview includes the web build. For a new source checkout, build the client and install Python dependencies using the portable setup below. Keep the terminal open. If the tab doesn't open automatically, visit [the dashboard](http://127.0.0.1:8000/). Stop the server with Ctrl+C. It binds to this computer only.

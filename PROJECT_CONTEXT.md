@@ -15,6 +15,10 @@ The verified demo includes personalised Home, meals and swaps, play, learning, N
 
 Production integrations and review gates remain open, including clinical and nutrition approval, real SMTP/Google credentials, payment/booking delivery, encryption and isolation of all sensitive primary data, production access policies, and deployment verification. Manual clinician dates are used for check-up reminders. The local demo creates fictional family profiles, and remote AI is opt-in and constrained to eligible play requests. Treat all files and screenshots included here as synthetic product demonstration assets.
 
+## Hosted preview
+
+The opt-in [Render demo](docs/DEPLOYMENT.md#temporary-render-demo) is restricted to invited adults and temporary fictional families. Local development remains loopback-only. Never connect hosted preview storage to local records.
+
 ## Continue development
 
 Follow [AGENTS.md](AGENTS.md) for automatic task synchronization and [SETUP.md](SETUP.md) for a fresh clone. Use [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [FEATURES.md](FEATURES.md), [ROADMAP.md](ROADMAP.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md), [TODO.md](TODO.md), and [SECURITY.md](SECURITY.md) as the persistent project memory. Keep the linked canonical documents up to date. Read the relevant implementation before making changes. Avoid replacing working modules without a concrete need.

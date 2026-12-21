@@ -19,7 +19,7 @@ SECRET_PATTERNS = {
     "AWS access key": re.compile(rb"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     "Slack credential": re.compile(rb"\bxox[baprs]-[A-Za-z0-9-]{15,}\b"),
     "credential in URL": re.compile(rb"https?://[^\s/:@]+:[^\s/@]{5,}@"),
-    "assigned secret": re.compile(rb"(?im)^\s*(?:export\s+)?(?:OPENAI_API_KEY|GITHUB_TOKEN|GH_TOKEN|NURTORA_(?:ADMIN|REVIEWER)_TOKEN|SMTP_PASSWORD|AWS_SECRET_ACCESS_KEY)[ \t]*=[ \t]*(?:['\x22][^\r\n'\x22]{8,}['\x22][ \t]*,?|[^\s'\x22#,]{8,})[ \t]*$"),
+    "assigned secret": re.compile(rb"(?im)^\s*(?:export\s+)?(?:OPENAI_API_KEY|GITHUB_TOKEN|GH_TOKEN|NURTORA_(?:(?:ADMIN|REVIEWER)_TOKEN|DEMO_CODE)|SMTP_PASSWORD|AWS_SECRET_ACCESS_KEY)[ \t]*=[ \t]*(?:['\x22][^\r\n'\x22]{8,}['\x22][ \t]*,?|[^\s'\x22#,]{8,})[ \t]*$"),
 }
 ASSET_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".ico", ".pdf", ".woff", ".woff2"}
 

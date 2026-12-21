@@ -26,5 +26,5 @@ COPY --from=client /build/web/out/ ./web/out/
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health',timeout=3).close()"]
-CMD ["python", "-m", "uvicorn", "server.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-access-log"]
+    CMD ["python", "-m", "server.container", "--health"]
+CMD ["python", "-m", "server.container"]

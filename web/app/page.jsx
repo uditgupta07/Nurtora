@@ -274,7 +274,13 @@ function Frame({ ctx, children }) {
           ))}
           <LinkRow
             icon={LogIn}
-            title={user.demo ? "Sign in or create account" : "Sign out"}
+            title={
+              ctx.state.hosted
+                ? "End demo"
+                : user.demo
+                  ? "Sign in or create account"
+                  : "Sign out"
+            }
             onClick={() => ctx.logout()}
           />
         </Modal>
@@ -426,7 +432,8 @@ export default function App() {
       {},
       remove ? "DELETE" : "POST",
     );
-    if (r) signedOut();
+    if (r && state?.hosted) location.replace("/");
+    else if (r) signedOut();
   }
   async function start() {
     setError("");
@@ -445,8 +452,6 @@ export default function App() {
     if (!init.current) {
       init.current = true;
       start();
-      if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     function back() {
       if (location.hash === "#content") return;
@@ -493,6 +498,17 @@ export default function App() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [state]);
+  const hosted = state?.hosted;
+  const ready = !!state;
+  useEffect(() => {
+    if (
+      ready &&
+      !hosted &&
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production"
+    )
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, [ready, hosted]);
   const p = state?.user.preferences;
   useEffect(() => {
     const root = document.documentElement;
@@ -609,6 +625,17 @@ export default function App() {
         <Onboard {...ctx} />
       ) : (
         <Frame ctx={ctx}>
+          {state.hosted && (
+            <div className="sharingNotice" role="note">
+              <b>Private demo</b>
+              <span>
+                Use fictional details only. Sample data can reset at any time.
+              </span>
+              <button className="link" onClick={() => logout()}>
+                End demo
+              </button>
+            </div>
+          )}
           {state.family.categories != null && (
             <div className="sharingNotice" role="note">
               <b>Shared access</b>

@@ -1,4 +1,4 @@
-"""Nurtora API and same-origin PWA host (serve on loopback only)."""
+"""Nurtora API and same-origin PWA host (loopback development and protected Render preview)."""
 
 import os
 import re
@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import admin, auth, conversations, documents, family, google_login, sleep
-from .storage import ROOT, initialize
+from .storage import ROOT, initialize, session
+from . import hosted
 
 
 def error(message, status):
@@ -21,16 +22,29 @@ def error(message, status):
 
 
 def create_app(path=None, admin_token=None):
+    preview = any(
+        key in os.environ
+        for key in (
+            "RENDER",
+            "RENDER_EXTERNAL_HOSTNAME",
+            "NURTORA_HOSTED_DEMO",
+            "NURTORA_DEMO_CODE",
+        )
+    )
     api = FastAPI(
         title="Nurtora",
         version="0.1.0",
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        docs_url=None if preview else "/api/docs",
+        openapi_url=None if preview else "/api/openapi.json",
         redoc_url=None,
     )
     api.state.db = Path(
         path or os.getenv("NURTORA_DB") or ROOT / ".local" / "nurtora.sqlite"
     )
+    api.state.hosted = preview
+    if preview:
+        host = hosted.configure(api)
+        api.state.db = Path(api.state.preview.name) / "synthetic.sqlite"
     initialize(api.state.db)
     public = os.getenv("NURTORA_ORIGIN", "").rstrip("/")
     origins = {
@@ -46,22 +60,30 @@ def create_app(path=None, admin_token=None):
         "127.0.0.1",
     }
 
+    if preview:
+        origins = {"https://" + host}
+        hosts = {host}
+
     @api.middleware("http")
     async def safe_request(request: Request, call_next):
         if request.headers.get("host", "").lower() not in hosts:
             return error("Unexpected host. Check NURTORA_ORIGIN.", 403)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
-            if (
-                request.headers.get("origin")
-                and request.headers["origin"] not in origins
-            ):
+            if (preview or request.headers.get("origin")) and request.headers.get(
+                "origin"
+            ) not in origins:
                 return error("Untrusted request origin.", 403)
             if request.headers.get("sec-fetch-site") == "cross-site":
                 return error("Cross-site request rejected.", 403)
-            upload = request.method == "POST" and re.fullmatch(
-                r"/api/children/[a-f0-9]{32}/documents", request.url.path
+            upload = (
+                not preview
+                and request.method == "POST"
+                and re.fullmatch(
+                    r"/api/children/[a-f0-9]{32}/documents", request.url.path
+                )
             )
-            maximum = 6 * 1024 * 1024 if upload else 32768
+            access = preview and request.url.path == "/access"
+            maximum = 1024 if access else (6 * 1024 * 1024 if upload else 32768)
             length = request.headers.get("content-length", "0")
             if (
                 "transfer-encoding" in request.headers
@@ -71,17 +93,35 @@ def create_app(path=None, admin_token=None):
             ):
                 return error("Request too large.", 413)
             if (
-                int(length) > 0
+                not access
+                and int(length) > 0
                 and request.headers.get("content-type", "").split(";")[0].strip()
                 != "application/json"
             ):
                 return error("Send JSON.", 415)
-        response = await call_next(request)
+        if preview:
+            try:
+                response = await hosted.boundary(request, call_next)
+            except HTTPException as exc:
+                response = error(exc.detail, exc.status_code)
+            except sqlite3.OperationalError:
+                response = error("Demo unavailable. Try again shortly.", 503)
+            response.headers["X-Nurtora-Demo"] = "1"
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Strict-Transport-Security"] = "max-age=86400"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+            )
+        else:
+            response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # A no-referrer form POST would send Origin: null and fail the invite check.
+        response.headers["Referrer-Policy"] = (
+            "same-origin" if preview else "no-referrer"
+        )
         response.headers["Permissions-Policy"] = "camera=(), geolocation=()"
-        if request.url.path.startswith("/api/"):
+        if not preview and request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -101,15 +141,25 @@ def create_app(path=None, admin_token=None):
 
     @api.get("/api/health")
     def health():
+        if preview:
+            with session(api.state.db, readonly=True) as db:
+                db.execute("SELECT 1 FROM migrations LIMIT 1").fetchone()
+            if not (web / "index.html").is_file():
+                return error("Demo unavailable.", 503)
+            return {"status": "ok"}
         return {"status": "ok", "environment": "local"}
 
-    api.include_router(auth.router)
-    api.include_router(google_login.router)
+    if preview:
+        api.post("/api/logout")(auth.logout)
+        api.delete("/api/account")(auth.delete_account)
+    else:
+        api.include_router(auth.router)
+        api.include_router(google_login.router)
+        api.include_router(documents.router)
+        admin.configure(api, admin_token)
     api.include_router(sleep.router)
     api.include_router(family.router)
-    api.include_router(documents.router)
     api.include_router(conversations.router)
-    admin.configure(api, admin_token)
 
     web = ROOT / "web" / "out"
     if web.is_dir():
