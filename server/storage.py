@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from .catalogue import catalogue
+from .nora_providers import provider_name
 
 ROOT = Path(__file__).resolve().parents[1]
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -520,6 +521,9 @@ def state(db, cookie):
             "revision": settings_revision(user),
             "preferences": json.loads(user["preferences"]),
         },
+        "playProvider": provider_name()
+        if provider_name() in ("gemini", "openai")
+        else "local",
         "family": shared,
         "children": children,
         "timers": [

@@ -388,7 +388,8 @@ export default function App() {
         if (
           state &&
           ((e.status === 409 &&
-            (path === "user" ||
+            (path === "nora" ||
+              path === "user" ||
               path === "subscription" ||
               path.startsWith("messages/") ||
               path === "records" ||

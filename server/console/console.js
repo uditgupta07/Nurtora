@@ -169,6 +169,15 @@ function render() {
       grid.append(tile);
     }
     $("page").append(grid);
+    if (s.noraUsage?.requests) {
+      const { requests, retries, limited, tokens } = s.noraUsage;
+      box("Gemini usage").append(
+        node(
+          "p",
+          `${requests} requests including ${retries} retries. ${limited} rate-limited answers. ${tokens} reported tokens. Includes only retained answers and may differ from billing.`,
+        ),
+      );
+    }
     const info = box("Local workspace");
     info.append(
       node(

@@ -39,6 +39,59 @@ class Feedback(Input):
     feedback: str | None = Field(default=None, max_length=240)
 
 
+def authorized_context(visible, child_id):
+    """Project only the fields the local engine consumes from authorized state."""
+    source = next(c for c in visible["children"] if c["id"] == child_id)
+    profile = source["profile"]
+    child = {
+        "name": source["name"],
+        "dob": source["dob"],
+        "profile": {
+            "interests": profile.get("interests", ""),
+            "allergies": bool(profile.get("allergies")),
+            "restrictions": bool(profile.get("restrictions")),
+        },
+    }
+    prefs = visible["user"]["preferences"]
+    remember = prefs.get("memoryEnabled") is True
+    previous = (
+        next(
+            (m["answer"] for m in visible["messages"] if m["childId"] == child_id), None
+        )
+        if remember
+        else None
+    )
+    history = (
+        [{"answer": {k: previous[k] for k in ("topic", "steps") if k in previous}}]
+        if previous
+        else []
+    )
+    entries = [r for r in visible["records"] if r["childId"] == child_id]
+    memory = (
+        " ".join(r["title"] for r in entries if r["kind"] == "memory" and r["mine"])[
+            :1000
+        ]
+        if remember
+        else ""
+    )
+    routine = [
+        {
+            "kind": r["kind"],
+            "at": r["at"],
+            "title": r["title"] if r["kind"] == "activity" else "",
+        }
+        for r in entries
+        if r["kind"] in {"activity", "sleep", "feed", "task", "diaper"}
+    ][:30]
+    return dict(
+        child=child,
+        history=history,
+        records=routine,
+        preferences={"lowDay": prefs.get("lowDay")},
+        memory=memory,
+    )
+
+
 @router.post("/nora")
 def ask(payload: Prompt, req: Request):
     from .nora import answer
@@ -53,40 +106,22 @@ def ask(payload: Prompt, req: Request):
             "SELECT enabled FROM flags WHERE key='external_ai'"
         ).fetchone()[0]
     throttle(req.app.state.db, "assistant", user, 30, 60)
-    child = next(c for c in visible["children"] if c["id"] == child_id)
-    child["allergies"] = child["profile"]["allergies"]
-    prefs = visible["user"]["preferences"]
-    remember = prefs.get("memoryEnabled") is True
-    messages = [m for m in visible["messages"] if m["childId"] == child_id]
-    entries = [r for r in visible["records"] if r["childId"] == child_id]
-    history = messages[:8] if remember else []
-    memory = (
-        " ".join(r["title"] for r in entries if r["kind"] == "memory")[:1000]
-        if remember
-        else ""
+    context = authorized_context(visible, child_id)
+    consent = "allowGemini" if visible["playProvider"] == "gemini" else "allowRemote"
+    allow_remote = bool(
+        not req.app.state.hosted
+        and enabled
+        and payload.allowRemote
+        and visible["user"]["preferences"].get(consent) is True
+        and role in {"owner", "parent"}
     )
-    routine = [
-        r
-        for r in entries
-        if r["kind"] in {"activity", "sleep", "feed", "task", "diaper"}
-    ][:30]
     result = answer(
         payload.question,
-        child,
         language=payload.language,
         style=payload.style,
         mode=payload.mode,
-        history=history,
-        records=routine,
-        preferences=prefs,
-        memory=memory,
-        allow_remote=bool(
-            not req.app.state.hosted
-            and enabled
-            and payload.allowRemote
-            and prefs.get("allowRemote") is True
-            and role in {"owner", "parent"}
-        ),
+        **context,
+        allow_remote=allow_remote,
     )
     with session(req.app.state.db) as db:
         check((user, family, role) == account(db, cookie(req)))
@@ -94,6 +129,19 @@ def ask(payload: Prompt, req: Request):
         check(
             visible["family"]["categories"] == member_categories(db, family, user),
             "Sharing permissions changed. Ask again with the latest access.",
+            409,
+        )
+        current = state(db, cookie(req))
+        check(
+            context == authorized_context(current, child_id)
+            and visible["user"]["revision"] == current["user"]["revision"]
+            and (
+                not allow_remote
+                or db.execute(
+                    "SELECT enabled FROM flags WHERE key='external_ai'"
+                ).fetchone()[0]
+            ),
+            "Nora's context changed. Ask again with the latest settings.",
             409,
         )
         db.execute(

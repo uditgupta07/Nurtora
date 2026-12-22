@@ -127,6 +127,15 @@ def console(db):
        ORDER BY m.rowid DESC LIMIT 100""")
     return {
         "summary": summary,
+        "noraUsage": dict(
+            db.execute("""
+            SELECT coalesce(sum(json_extract(answer,'$.usage.requests')),0) requests,
+              coalesce(sum(json_extract(answer,'$.usage.retries')),0) retries,
+              coalesce(sum(json_extract(answer,'$.usage.rate_limited')),0) limited,
+              coalesce(sum(json_extract(answer,'$.usage.total_tokens')),0) tokens
+            FROM messages WHERE json_type(answer,'$.usage.requests')='integer'
+        """).fetchone()
+        ),
         "accounts": accounts,
         "issues": issues,
         "flags": rows("SELECT * FROM flags ORDER BY key"),

@@ -234,7 +234,13 @@ def change_user(payload: UserPatch, req: Request):
             )
         if payload.preferences is not None:
             check(
-                not (req.app.state.hosted and payload.preferences.get("allowRemote")),
+                not (
+                    req.app.state.hosted
+                    and (
+                        payload.preferences.get("allowRemote")
+                        or payload.preferences.get("allowGemini")
+                    )
+                ),
                 "Online planning is disabled in this demo.",
             )
             validate_fields(payload.preferences, "preferences")
@@ -243,7 +249,7 @@ def change_user(payload: UserPatch, req: Request):
                     "SELECT preferences FROM users WHERE id=?", (user,)
                 ).fetchone()[0]
             )
-            for key in ("memoryEnabled", "allowRemote"):
+            for key in ("memoryEnabled", "allowRemote", "allowGemini"):
                 if (
                     key in payload.preferences
                     and old.get(key) != payload.preferences[key]

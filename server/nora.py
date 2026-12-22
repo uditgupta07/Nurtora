@@ -11,9 +11,9 @@ import json
 import os
 import re
 import unicodedata
-from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Protocol
+from . import nora_knowledge as knowledge
+from .nora_providers import Composition, Planner, GeminiPlanner, parse_steps, provider_name, schema
 
 from . import nora_content as content
 
@@ -151,18 +151,6 @@ def check_claim(q, topic, age):
     return INSUFFICIENT
 
 
-@dataclass
-class Composition:
-    order: list[str]
-    provider: str = "local"
-    status: str = "local"
-    usage: dict = field(default_factory=dict)
-
-
-class Planner(Protocol):
-    def compose(self, choices: list[str], cues: list[str]) -> Composition: ...
-
-
 def _post(body, token):
     connection = http.client.HTTPSConnection("api.openai.com", timeout=7)
     try:
@@ -184,10 +172,6 @@ class OpenAIPlanner:
         token = os.getenv("OPENAI_API_KEY", "").strip()
         if not token:
             return Composition(choices, status="unconfigured")
-        schema = {
-            "type": "object", "additionalProperties": False, "required": ["start", "next"],
-            "properties": {key: {"type": "string", "enum": choices} for key in ("start", "next")},
-        }
         result = _post({
             "model": os.getenv("OPENAI_MODEL") or "gpt-5.4-mini",
             "store": False, "max_output_tokens": 200,
@@ -195,28 +179,22 @@ class OpenAIPlanner:
                             "Match the requested theme first. If none, use preferred themes. Vary a recent game. "
                             "Prefer quiet steps for low energy. Return only the requested identifiers.",
             "input": json.dumps({"cues": cues, "eligible": {key: content.PLAY[key][0] for key in choices}}),
-            "text": {"format": {"type": "json_schema", "strict": True, "name": "play_plan", "schema": schema}},
+            "text": {"format": {"type": "json_schema", "strict": True, "name": "play_plan", "schema": schema(choices)}},
         }, token)
         if result.get("status") != "completed":
             raise ValueError("Incomplete plan")
         parts = [part for msg in result["output"] if msg.get("type") == "message" for part in msg["content"]]
         if len(parts) != 1 or parts[0].get("type") != "output_text":
             raise ValueError("No plan returned")
-        plan = json.loads(parts[0]["text"])
-        if set(plan) != {"start", "next"}:
-            raise ValueError("Unexpected plan fields")
-        first, second = plan["start"], plan["next"]
-        if first == second or first not in choices or second not in choices:
-            raise ValueError("Invalid step")
+        steps = parse_steps(parts[0]["text"], choices)
         usage = {name: number for name, number in result.get("usage", {}).items()
                  if name in {"input_tokens", "output_tokens", "total_tokens"} and type(number) is int and number >= 0}
-        return Composition([first, second], "openai", "completed", usage)
+        return Composition(steps, "openai", "completed", usage)
 
 
 def plan_play(q, age, profile, prefs, previous, records, memory, allow_remote, planner: Planner):
-    choices = ["sound", "song", "story"]
-    if age >= 6:
-        choices += ["peek", "floor"]
+    passages = knowledge.retrieve("play",age)
+    choices = [key for key in ("sound","song","story","peek","floor") if key in passages]
     signals = [("requested", q), ("preferred", normalize(memory)),
                ("preferred", normalize(profile.get("interests", "")))]
     last = next((row for row in records if row.get("kind") == "activity"), {})
@@ -232,7 +210,7 @@ def plan_play(q, age, profile, prefs, previous, records, memory, allow_remote, p
         return (10 * (f"requested:{key}" in cues) + 3 * (f"preferred:{key}" in cues)
                 - 5 * (f"recent:{key}" in cues) - 6 * (key == "floor" and "low energy" in cues))
     choices.sort(key=priority, reverse=True)
-    if allow_remote and os.getenv("NORA_PROVIDER", "local").strip().lower() == "openai":
+    if allow_remote and provider_name() in {"openai", "gemini"}:
         try:
             return planner.compose(choices, cues)
         except (OSError, http.client.HTTPException, TypeError, ValueError, KeyError, AttributeError, RecursionError):
@@ -275,14 +253,13 @@ def answer(question: str, child: dict, *, language="English", style="Quick answe
     verdict = INSUFFICIENT if myth else ""
     plan = Composition([])
     steps = []
+    evidence = []
 
     def final(lines, refs=(), risk="routine", topic="unknown"):
         # Only registry keys may become citations. Unknown references fail closed.
-        sources = [dict(SOURCES[key]) for key in dict.fromkeys(refs)]
-        if any(not row["url"].startswith("https://") for row in sources):
-            raise ValueError("Invalid source metadata")
+        sources = knowledge.citations(refs)
         return dict(text="\n\n".join(lines), sources=sources, risk=risk, provider=plan.provider,
-                    providerStatus=plan.status, usage=plan.usage, topic=topic, verdict=verdict, steps=steps)
+                    providerStatus=plan.status, usage=plan.usage, evidence=evidence, topic=topic, verdict=verdict, steps=steps)
 
     if URGENT.search(q):
         reference = "poison" if re.search(r"poison|overdos|swallow|battery|ज़हर|जहर|निगल|zehar", q) else "urgent"
@@ -325,20 +302,27 @@ def answer(question: str, child: dict, *, language="English", style="Quick answe
             return final(lines)
     if topic == "hours":
         return final(lines + [duration(age, lang), content.ADVICE[lang]], ("hours",), topic=topic)
+    chunks = knowledge.retrieve(topic, age)
+    if not chunks:
+        return final([content.UNSURE[lang] if myth else content.UNKNOWN[lang]])
+
+    def passage(section):
+        chunk = chunks[section]
+        evidence.append(chunk.id)
+        refs.extend(chunk.refs)
+        return chunk.text[lang]
+
     if topic == "play":
-        plan = plan_play(q, age, profile, preferences or {}, previous, records, memory, allow_remote, OpenAIPlanner())
+        planner = GeminiPlanner() if provider_name()=="gemini" else OpenAIPlanner()
+        plan = plan_play(q, age, profile, preferences or {}, previous, records, memory, allow_remote, planner)
         steps = plan.order[:2 if detailed else 1]
         # Nicknames and memory stay local. Don't interpolate free text in health guidance.
         name = child.get("name", "")
         if not family and re.fullmatch(r"[A-Za-z\u0900-\u097F]{1,24}", name):
             lines.append((f"Try this with {name} while they’re awake.",
                           f"{name} के जागने पर यह खेल आज़माएँ।", f"{name} ke jaagte waqt yeh game try karein.")[lang])
-        lines.extend(content.PLAY[step][lang] for step in steps)
-        refs = ["games", "play2" if age < 6 else "play6" if age < 9 else "play9"]
-        card = content.PLAY_CARD
-    else:
-        card = content.CARDS[topic]
-        refs = list(card.refs)
+        lines.extend(passage(step) for step in steps)
+        refs.append("play2" if age < 6 else "play6" if age < 9 else "play9")
     if topic == "sleep" and (detailed or re.search(r"how much|how long|hours?|कितन|kitn", q)):
         lines.append(duration(age, lang))
         refs.append("hours")
@@ -346,11 +330,11 @@ def answer(question: str, child: dict, *, language="English", style="Quick answe
         lines.append(("A restriction is on file. Follow the care team’s plan and check ingredients and cross-contact before serving.",
                       "प्रोफ़ाइल में परहेज़ दर्ज है। डॉक्टर की योजना मानें और सामग्री व एलर्जेन के संपर्क की जाँच करें।",
                       "Profile mein restriction hai. Doctor ka plan follow karein, ingredients aur cross-contact check karein.")[lang])
-    lines.append(card.direct[lang])
+    lines.append(passage("direct"))
     if not simple or topic in {"honey", "hazards"}:
-        lines.append(card.why[lang])
+        lines.append(passage("why"))
     if detailed or topic in {"honey", "hazards"}:
-        lines.append(card.extra[lang])
+        lines.append(passage("extra"))
     if topic in {"play", "sleep", "early", "food", "screen"} and not simple:
         lines.append(content.ADVICE[lang])
     if science:

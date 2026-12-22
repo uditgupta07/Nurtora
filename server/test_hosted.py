@@ -147,6 +147,16 @@ class Hosted(unittest.TestCase):
                 },
             ).status_code,
         )
+        self.assertEqual(
+            403,
+            self.c.patch(
+                "/api/user",
+                json={
+                    "revision": s["user"]["revision"],
+                    "preferences": {"allowGemini": True},
+                },
+            ).status_code,
+        )
         self.assertEqual(200, self.c.post("/api/logout", json={}).status_code)
         self.assertEqual(401, self.c.get("/api/state").status_code)
 

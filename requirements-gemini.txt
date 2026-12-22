@@ -1,0 +1,2 @@
+# Optional local integration only. Install alongside requirements.txt.
+google-genai==3.12.0

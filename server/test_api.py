@@ -554,6 +554,84 @@ class TestWorkspace(unittest.TestCase):
             404, guest.delete(url, params={"revision": private["revision"]}).status_code
         )
 
+    @patch.dict(
+        os.environ,
+        NORA_PROVIDER="gemini",
+        NORA_GEMINI_AUTHORIZED="true",
+        GEMINI_API_KEY="synthetic-fixture",
+        GEMINI_GENERATION_MODEL="gemini-test",
+        GEMINI_EMBEDDING_MODEL="",
+    )
+    @patch("server.nora_providers.client_for")
+    def test_gemini_consent_and_context(self, factory):
+        from types import SimpleNamespace
+
+        state = self.demo()
+        child = state["children"][0]["id"]
+        body = {
+            "childId": child,
+            "question": "Play with Mira, secret text",
+            "allowRemote": True,
+        }
+
+        def ask(client):
+            return self.ok(client.post("/api/nora", json=body))["messages"][0]["answer"]
+
+        def preference(client, **prefs):
+            rev = self.ok(client.get("/api/state"))["user"]["revision"]
+            self.ok(
+                client.patch("/api/user", json={"revision": rev, "preferences": prefs})
+            )
+
+        preference(self.c, allowRemote=True)
+        self.assertEqual(ask(self.c)["provider"], "local")
+        self.ok(
+            self.c.patch(
+                "/api/admin/flags/external_ai",
+                json={"enabled": True},
+                headers=self.headers,
+            )
+        )
+        self.assertEqual(ask(self.c)["provider"], "local")
+        guest = self.client()
+        self.demo(guest)
+        preference(guest, allowGemini=True)
+        code = self.ok(
+            self.c.post("/api/invite", json={"role": "caregiver", "childId": child})
+        )["inviteCode"]
+        self.ok(guest.post("/api/join", json={"code": code}))
+        self.assertEqual(ask(guest)["provider"], "local")
+        factory.assert_not_called()
+        preference(self.c, allowGemini=True)
+        generate = factory.return_value.__enter__.return_value.models.generate_content
+        generate.return_value = SimpleNamespace(
+            text='{"start":"story","next":"sound"}',
+            candidates=[SimpleNamespace(finish_reason="STOP")],
+        )
+        answer = ask(self.c)
+        self.assertEqual(answer["provider"], "gemini")
+        self.assertTrue(answer["evidence"])
+        overview = self.ok(self.c.get("/api/admin/overview", headers=self.headers))
+        self.assertEqual(overview["noraUsage"]["requests"], 1)
+        self.assertNotIn("secret text", str(overview))
+        self.assertEqual(
+            answer, self.ok(self.c.get("/api/state"))["messages"][0]["answer"]
+        )
+        for private in ["Mira", "secret text", child, "synthetic-fixture"]:
+            self.assertNotIn(private, str(generate.call_args))
+        self.assertNotIn("synthetic-fixture", self.c.get("/api/export").text)
+
+        def withdraw(**kwargs):
+            preference(self.c, allowGemini=False)
+            return generate.return_value
+
+        generate.side_effect = withdraw
+        before = self.ok(self.c.get("/api/state"))["messages"]
+        self.assertEqual(409, self.c.post("/api/nora", json=body).status_code)
+        self.assertEqual(before, self.ok(self.c.get("/api/state"))["messages"])
+        self.assertEqual(ask(self.c)["provider"], "local")
+        self.assertEqual(generate.call_count, 2)
+
     def test_nora_rechecks_category_changes_before_saving_response(self):
         child = self.demo()["children"][0]["id"]
         guest = self.client()

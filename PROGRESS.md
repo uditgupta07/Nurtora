@@ -1,15 +1,22 @@
 # Nurtora development status
 
-**Phase 2 - Caregiver access and concurrent edit stabilization.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Nora - Local knowledge and retrieval foundation.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Nora knowledge and retrieval
+
+- Indexed 32 public translated sections and games from the existing authored library. Saved answers include versioned evidence and registry citations. Clinical boundaries, age rules and authorized context stay local. No database migration, live AI call or new medical guidance.
+- Added optional Google GenAI SDK support for constrained play planning, separate Gemini consent, independently configured generation and embedding models, bounded retries, local fallback and usage totals. See [architecture and setup](docs/AI-SAFETY.md#knowledge-and-retrieval).
+- All 67 Python tests passed with the optional SDK and mocked HTTP. The default installation passed 66 with the SDK-only check skipped. Also passed 13 Node tests, client production build, lint, compilation, dependency checks, five browser suites, mobile Gemini opt-in with online calls disabled and the isolated Render-style HTTPS simulation.
+- GitHub reported public visibility. The two earlier commits and this milestone remain local. After private visibility is verified, run the repository start and finish workflow and check CI. Render has not been updated.
 
 ## Stabilization verification
 
 - Migration 014 prevents old edits and deletes from succeeding after another session changes and restores profile or record values. The regression test failed for both resources before the fix. Nora now verifies ownership and child scope before checking the revision on deletion. Direct clients must send the revision query parameter.
 - A delayed refresh can no longer restore a withdrawn note. A care form closes if its child disappears instead of following the next sibling. The browser checks include delayed response delivery, a 360-pixel phone and a two-tab Nora deletion conflict.
 - Passed 57 Python tests, 13 Node tests, production build, lint, dependency and compilation checks, five browser suites and the local HTTPS Render simulation. A disposable migration 013 database kept its restricted note and revision through upgrade and repeat initialization. Integrity and foreign key checks passed.
-- Publication remains blocked by public GitHub visibility. Review both local commits after private visibility is restored and follow the synchronization checkpoint below. No live deployment or hosted CI verification for this milestone.
+- Publication remains blocked by public GitHub visibility. Review the unpublished commits after private visibility is restored and follow the synchronization checkpoint below. No live deployment or hosted CI verification for this milestone.
 
 ## Individual note sharing
 
@@ -104,6 +111,8 @@ The starting tree contained the app source, a compiled web export and early test
 - Backup testing used synthetic data and verified a wrong key is rejected, existing files are protected and restored sessions are empty. The new recovery check also verifies the document folder can be read with the original document key after snapshot restoration.
 
 ## Next development step
+
+For Nora, benchmark age-appropriate retrieval and safe abstention on independently labelled multilingual examples. Live quality, link and claim verification, production monitoring and professional approval remain open. Keep external calls disabled.
 
 After private synchronization, trace in-app reminder delivery across reloads, child switches, access changes and completion. Reproduce missed or duplicate alerts with synthetic tests before changing delivery logic. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
 

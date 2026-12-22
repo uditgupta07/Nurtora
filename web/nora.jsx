@@ -237,6 +237,8 @@ function ShareAnswer({ message, close, toast }) {
 
 function Memory({ ctx, close }) {
   const prefs = ctx.state.user.preferences;
+  const gemini = ctx.state.playProvider === "gemini";
+  const consent = gemini ? "allowGemini" : "allowRemote";
   const notes = ctx.records.filter((r) => r.kind === "memory" && r.mine);
   const toggle = (key, on) => ctx.prefs({ [key]: on });
   return (
@@ -288,14 +290,14 @@ function Memory({ ctx, close }) {
           <>
             <Toggle
               label="Allow online play planning"
-              on={prefs.allowRemote}
-              onChange={(on) => toggle("allowRemote", on)}
+              on={prefs[consent]}
+              onChange={(on) => toggle(consent, on)}
             />
             <p className="muted">
-              If configured by your administrator, OpenAI can arrange play steps
-              using theme tags and a list of eligible games. Your question,
-              name, and chat history stay on this server. Other answers use
-              local guidance.
+              If enabled, {gemini ? "Google Gemini" : "OpenAI"} can rank and
+              arrange play steps using theme tags and a list of eligible games.
+              Your question, name, and chat history stay on this server. Other
+              answers use local guidance.
             </p>
           </>
         )}
@@ -456,7 +458,10 @@ export function Nora(ctx) {
         mode,
         language,
         style: requestedStyle,
-        allowRemote: !!(ctx.parent && prefs.allowRemote),
+        allowRemote: !!(
+          ctx.parent &&
+          prefs[state.playProvider === "gemini" ? "allowGemini" : "allowRemote"]
+        ),
       });
       const latest = data?.messages.find(
         (m) =>
@@ -577,7 +582,7 @@ export function Nora(ctx) {
                   <NoraMark size={36} />
                   <b>Nora</b>
                   <small className="muted">
-                    {a.provider === "openai"
+                    {["openai", "gemini"].includes(a.provider)
                       ? "AI-assisted play"
                       : "Local guide"}
                   </small>
@@ -616,18 +621,24 @@ export function Nora(ctx) {
                 </small>
               )}
               {a.sources.length > 0 && (
-                <div className="nrSources">
-                  {a.sources.map((s) => (
-                    <a
-                      key={s.url}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {s.organization} · {s.title} <ArrowUpRight size={14} />
-                    </a>
-                  ))}
-                </div>
+                <>
+                  <small className="muted">
+                    Public references. This guidance has not been clinically
+                    reviewed.
+                  </small>
+                  <div className="nrSources">
+                    {a.sources.map((s) => (
+                      <a
+                        key={s.url}
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {s.organization} · {s.title} <ArrowUpRight size={14} />
+                      </a>
+                    ))}
+                  </div>
+                </>
               )}
               <div className="between nrTools">
                 <div className="row">

@@ -607,6 +607,8 @@ export function Switcher(ctx) {
   );
 }
 export function SettingsPage(ctx) {
+  const gemini = ctx.state.playProvider === "gemini";
+  const consent = gemini ? "allowGemini" : "allowRemote";
   const {
       state: { user },
       prefs,
@@ -658,13 +660,14 @@ export function SettingsPage(ctx) {
               <>
                 <Toggle
                   label="Allow optional AI play suggestions"
-                  on={p.allowRemote}
-                  onChange={(v) => prefs({ allowRemote: v })}
+                  on={p[consent]}
+                  onChange={(v) => prefs({ [consent]: v })}
                 />
                 <small>
                   If a provider is configured, eligible play requests can send
-                  general activity tags to OpenAI. Health responses stay local.
-                  Turn off access here to withdraw it.
+                  activity tags and public game text to{" "}
+                  {gemini ? "Google Gemini" : "OpenAI"}. Health responses stay
+                  local. Turn off access here to withdraw it.
                 </small>
               </>
             )}

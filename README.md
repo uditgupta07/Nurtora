@@ -60,7 +60,7 @@ Start the server in another terminal. For the optional browser suite install Pla
 
 ## Integrations and scope
 
-- Nora uses local retrieval, authored answers, deterministic boundaries and source links. Optional OpenAI-assisted play selection requires server configuration, an admin flag and parent consent. It cannot generate free-form medical answers.
+- Nora uses local retrieval, authored answers, deterministic boundaries and source links. Optional Gemini or OpenAI play selection requires server configuration, an admin flag and provider-specific parent consent. See [offline retrieval tests and future Gemini setup](docs/AI-SAFETY.md#optional-gemini-integration). It cannot generate free-form medical answers.
 - Google Identity Services is hidden unless configured. SMTP is optional. Apple sign-in, phone codes, camera recognition and push delivery remain open.
 - Expert bookings and subscription changes are persistent simulations. They do not reserve a real professional, start video or collect money.
 - The browser stores public offline content only. Care records require the local server. The SQLite file is unencrypted overall. Health document copies and their labels use a separate encryption key. The default is `.local/nurtora.sqlite.documents.key`. Preserve it separately from backups. Downloads are unencrypted. Do not expose this build to the internet or use it with real child data.
