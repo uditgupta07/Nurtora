@@ -274,15 +274,16 @@ def revision(row):
     fields = [row[k] for k in ("id", "at", "title", "data")]
     if "sharing_version" in row.keys() and row["sharing_version"] is not None:
         fields.append(row["sharing_version"])
+    if row["edit_version"]:
+        fields.append({"edit": row["edit_version"]})
     return digest(json.dumps(fields))
 
 
-def child_revision(child):
-    return digest(
-        json.dumps(
-            [child["id"], child["name"], child["dob"], child["profile"]], sort_keys=True
-        )
-    )
+def child_revision(child, version):
+    fields = [child["id"], child["name"], child["dob"], child["profile"]]
+    if version:
+        fields.append(version)
+    return digest(json.dumps(fields, sort_keys=True))
 
 
 def scoped_ids(row):
@@ -393,7 +394,7 @@ def state(db, cookie):
             "profile": profile,
         }
         if role in {"owner", "parent"}:
-            child["revision"] = child_revision(child)
+            child["revision"] = child_revision(child, row["edit_version"])
         children.append(child)
 
     visible_ids = {c["id"] for c in children}
@@ -563,7 +564,7 @@ def seed(db, user):
     y, m = divmod(today.year * 12 + today.month - 1 - 8, 12)
     birth = today.replace(year=y, month=m + 1, day=min(28, today.day))
     db.execute(
-        "INSERT INTO children VALUES(?,?,?,?,?)",
+        "INSERT INTO children(id,family,name,dob,profile) VALUES(?,?,?,?,?)",
         (
             child,
             family,
@@ -576,7 +577,7 @@ def seed(db, user):
     def add(kind, day, hour, title, **data):
         when = f"{today + timedelta(days=day)}T{hour}"
         db.execute(
-            "INSERT INTO records VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
             (uid(), child, user, kind, when, title, json.dumps(data)),
         )
 

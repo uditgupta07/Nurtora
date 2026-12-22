@@ -285,14 +285,14 @@ def store_child(db, family, id, name, dob, profile):
     )
     if id:
         db.execute(
-            "UPDATE children SET name=?,dob=?,profile=? WHERE family=? AND id=?",
+            "UPDATE children SET edit_version=edit_version+1,name=?,dob=?,profile=? WHERE family=? AND id=?",
             (name, dob, safe_json(profile), family, id),
         )
         db.execute("DELETE FROM allergies WHERE child=?", (id,))
     else:
         id = uid()
         db.execute(
-            "INSERT INTO children VALUES(?,?,?,?,?)",
+            "INSERT INTO children(id,family,name,dob,profile) VALUES(?,?,?,?,?)",
             (id, family, name, dob, safe_json(profile)),
         )
     db.executemany(
@@ -459,7 +459,7 @@ def create_routine(payload: Routine, req: Request):
             if item.mealSlot:
                 data["subtitle"] = ""
             db.execute(
-                "INSERT INTO records VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO records(id,child,user,kind,at,title,data) VALUES (?,?,?,?,?,?,?)",
                 (
                     uid(),
                     payload.childId,
@@ -511,7 +511,7 @@ def new_record(payload: Record, req: Request):
         check_link(db, payload.kind, payload.data)
         record = uid()
         db.execute(
-            "INSERT INTO records VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
             (
                 record,
                 payload.childId,
@@ -574,7 +574,7 @@ def change_record(id: str, payload: RecordPatch, req: Request):
             row["kind"], title, {k: v for k, v in merged.items() if v is not None}, at
         )
         db.execute(
-            "UPDATE records SET title=?,at=?,data=? WHERE id=?",
+            "UPDATE records SET edit_version=edit_version+1,title=?,at=?,data=? WHERE id=?",
             (title.strip(), at, data, id),
         )
         save_sharing(db, payload, role, family, row["child"], row["kind"], id)

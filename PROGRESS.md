@@ -1,8 +1,15 @@
 # Nurtora development status
 
-**Phase 2 - Owner-controlled sharing for standalone notes.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Phase 2 - Caregiver access and concurrent edit stabilization.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies thirteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Stabilization verification
+
+- Migration 014 prevents old edits and deletes from succeeding after another session changes and restores profile or record values. The regression test failed for both resources before the fix. Nora now verifies ownership and child scope before checking the revision on deletion. Direct clients must send the revision query parameter.
+- A delayed refresh can no longer restore a withdrawn note. A care form closes if its child disappears instead of following the next sibling. The browser checks include delayed response delivery, a 360-pixel phone and a two-tab Nora deletion conflict.
+- Passed 57 Python tests, 13 Node tests, production build, lint, dependency and compilation checks, five browser suites and the local HTTPS Render simulation. A disposable migration 013 database kept its restricted note and revision through upgrade and repeat initialization. Integrity and foreign key checks passed.
+- Publication remains blocked by public GitHub visibility. Review both local commits after private visibility is restored and follow the synchronization checkpoint below. No live deployment or hosted CI verification for this milestone.
 
 ## Individual note sharing
 

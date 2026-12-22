@@ -673,7 +673,15 @@ export function Nora(ctx) {
                         confirm(
                           "Permanently delete this question and answer?",
                         ) &&
-                        (await mutate("messages/" + message.id, null, "DELETE"))
+                        (await mutate(
+                          "messages/" +
+                            message.id +
+                            "?revision=" +
+                            message.revision,
+                          null,
+                          "DELETE",
+                          () => setConflict(message.id),
+                        ))
                       )
                         select(null);
                     }}

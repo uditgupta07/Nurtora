@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Protected profile and timeline writes after values are restored. Nora deletion now checks the answer revision. Older browser refreshes cannot replace newer access decisions, and an open care form stays bound to its original child.
+
 - Owners can limit a standalone note to parents or selected people with Daily care access. Existing notes keep their current audience until edited.
 
 - Added a protected Render demo configuration with temporary fictional families, restricted integrations, secure sessions and separate local HTTPS and container checks.

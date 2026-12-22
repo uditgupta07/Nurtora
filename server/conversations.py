@@ -149,9 +149,14 @@ def mark(id: str, payload: Feedback, req: Request):
 
 
 @router.delete("/messages/{id}")
-def forget(id: str, req: Request):
+def forget(id: str, req: Request, revision: str | None = None):
     with session(req.app.state.db) as db:
-        user, _ = own_message(db, cookie(req), id)
+        user, row = own_message(db, cookie(req), id)
+        check(
+            revision == message_revision(row),
+            "This answer changed. Review it before deleting.",
+            409,
+        )
         db.execute("DELETE FROM messages WHERE id=?", (id,))
         audit(db, user, "assistant.deleted")
         return state(db, cookie(req))

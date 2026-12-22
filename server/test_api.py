@@ -377,6 +377,37 @@ class TestWorkspace(unittest.TestCase):
         )
         self.assertEqual(403, second.patch(route, json={"name": "Blocked"}).status_code)
 
+    def test_restoring_original_values_does_not_restore_old_revisions(self):
+        initial = self.demo()
+        for collection, field in (("children", "name"), ("records", "title")):
+            with self.subTest(collection=collection):
+                original = initial[collection][0]
+                url = "/api/" + collection + "/" + original["id"]
+
+                def change(item, value):
+                    return self.c.patch(
+                        url, json={"revision": item["revision"], field: value}
+                    )
+
+                def find(snapshot):
+                    return next(
+                        item
+                        for item in snapshot[collection]
+                        if item["id"] == original["id"]
+                    )
+
+                updated = find(self.ok(change(original, "Temporary edit")))
+                restored = find(self.ok(change(updated, original[field])))
+                self.assertNotEqual(original["revision"], restored["revision"])
+                self.assertEqual(409, change(original, "Stale write").status_code)
+                self.assertEqual(
+                    409,
+                    self.c.delete(
+                        url, params={"revision": original["revision"]}
+                    ).status_code,
+                )
+                self.assertEqual(restored, find(self.ok(self.c.get("/api/state"))))
+
     def test_note_sharing_is_atomic_scoped_and_versioned(self):
         child = self.demo()["children"][0]["id"]
         sibling = self.ok(
@@ -1153,7 +1184,14 @@ class TestWorkspace(unittest.TestCase):
         self.assertTrue(read(first)["saved"])
         self.ok(mark(other, saved=True))
         last = read(first)
-        self.ok(self.c.delete("/api/messages/" + first["id"]))
+        route = "/api/messages/" + first["id"]
+        self.assertEqual(409, self.c.delete(route).status_code)
+        self.assertEqual(
+            409,
+            self.c.delete(route, params={"revision": previous["revision"]}).status_code,
+        )
+        self.assertEqual(last, read(first))
+        self.ok(self.c.delete(route, params={"revision": last["revision"]}))
         self.assertEqual(404, mark(last, feedback="helpful").status_code)
         self.assertEqual(
             [other["id"]],
@@ -1223,7 +1261,12 @@ class TestWorkspace(unittest.TestCase):
                 headers=self.headers,
             )
         )
-        self.assertEqual([], self.ok(self.c.delete(route))["messages"])
+        self.assertEqual(
+            [],
+            self.ok(
+                self.c.delete(route, params={"revision": s["messages"][0]["revision"]})
+            )["messages"],
+        )
 
     def test_admin_controls_and_professional_review(self):
         c, h = self.c, self.headers

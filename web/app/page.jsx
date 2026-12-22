@@ -286,7 +286,9 @@ function Frame({ ctx, children }) {
         </Modal>
       )}
       {modal === "switch" && <Switcher {...ctx} />}
-      {modal?.kind && <Entry ctx={ctx} entry={modal} onClose={close} />}
+      {modal?.kind && modal.childId === child.id && (
+        <Entry ctx={ctx} entry={modal} onClose={close} />
+      )}
     </div>
   );
 }
@@ -477,32 +479,40 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!state) return;
+    let latestRefresh = 0;
     async function refresh() {
       if (document.hidden || generation.current % 2) return;
+      const request = ++latestRefresh;
       const version = generation.current;
       setToday(now().slice(0, 10));
       try {
         const r = await api("state");
-        if (version === generation.current) {
+        if (request === latestRefresh && version === generation.current) {
           if (sharingChanged(state, r)) location.reload();
           else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
         }
       } catch (e) {
-        if (e.status === 401 && version === generation.current) signedOut();
+        if (
+          e.status === 401 &&
+          request === latestRefresh &&
+          version === generation.current
+        )
+          signedOut();
       }
     }
     const t = setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      ++latestRefresh;
       clearInterval(t);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [state]);
   useEffect(() => {
     if (
-      modal?.kind === "note" &&
-      modal.item &&
-      !state?.records.some((r) => r.id === modal.item.id)
+      modal?.kind &&
+      (!state?.children.some((c) => c.id === modal.childId) ||
+        (modal.item && !state?.records.some((r) => r.id === modal.item.id)))
     )
       open(null);
   }, [state, modal]);
@@ -588,7 +598,7 @@ export default function App() {
         return;
       }
       setMsg("");
-      open({ kind, item, at, defaults });
+      open({ kind, item, at, defaults, childId: child.id });
     },
   };
   if (child) {

@@ -167,6 +167,36 @@ async function test() {
     await b.getByText(title, { exact: true }).first().click();
     await b.locator("dialog").waitFor();
     assert.equal(await b.getByText("Who can see this note?").count(), 0);
+    // Hold a refresh that saw a newer note, then deliver it after withdrawal.
+    const sharedNote = (await load(a)).records.find((r) => r.title === title);
+    assert.equal(
+      (
+        await a.request.patch(url + "/api/records/" + sharedNote.id, {
+          data: { revision: sharedNote.revision, data: { note: "New detail" } },
+        })
+      ).status(),
+      200,
+    );
+    await a.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await a.getByText("New detail", { exact: true }).first().waitFor();
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await b.route(
+      "**/api/state",
+      async (route) => {
+        const response = await route.fetch();
+        release(() => route.fulfill({ response }));
+      },
+      { times: 1 },
+    );
+    await b.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    const deliver = await held;
     await a.getByText(title, { exact: true }).first().click();
     await a.getByRole("checkbox", { name: /\(caregiver\)/ }).uncheck();
     await btn(a, "Save note");
@@ -176,6 +206,16 @@ async function test() {
     );
     await b.locator("dialog").waitFor({ state: "hidden" });
     await b.getByText("0 entries", { exact: true }).waitFor();
+    const late = b.waitForResponse((r) => r.url().endsWith("/api/state"));
+    await deliver();
+    await (await late).finished();
+    await b.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    assert.equal(await b.getByText(title, { exact: true }).count(), 0);
     await btn(b, "Home");
     await a.reload();
     await btn(a, "Family");
@@ -265,6 +305,30 @@ async function test() {
     assert.equal(
       await a.getByLabel("Preferred name").inputValue(),
       "Changed elsewhere",
+    );
+    await btn(a, "Home");
+    await a.setViewportSize({ width: 360, height: 800 });
+    await a
+      .locator(".quick")
+      .getByRole("button", { name: "Note", exact: true })
+      .click();
+    await a.locator("dialog [name=title]").fill("Draft for first child");
+    const firstChild = (await load(a)).children[0];
+    const removed = await a.request.delete(
+      url + "/api/children/" + firstChild.id,
+      { params: { revision: firstChild.revision } },
+    );
+    assert.equal(removed.status(), 200);
+    await a.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await a.locator("dialog").waitFor({ state: "hidden" });
+    await a
+      .getByRole("button", { name: /Switch child or account .*Sibling/ })
+      .first()
+      .waitFor();
+    assert.ok(
+      !(await load(a)).records.some((r) => r.title === "Draft for first child"),
     );
     console.log(
       "PASS Two browser sessions, note sharing and withdrawal, sibling privacy, stale write notice and revoked access",

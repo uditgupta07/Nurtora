@@ -96,7 +96,7 @@ def finish(payload: Finish, req: Request):
                 422,
             )
             db.execute(
-                "INSERT INTO records VALUES(?,?,?,?,?,?,?)",
+                "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
                 (
                     uid(),
                     payload.childId,
