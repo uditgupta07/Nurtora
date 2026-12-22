@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Removed Pillow from the document converter and test fixtures in response to CVE-2026-137940. Reused PDFium with OpenCV headless for flattened copies.
+
 - Added versioned Nora passages and citations, narrower child context and a disabled-by-default Gemini adapter. Optional embeddings rank public games only. Local deterministic safety and responses remain available without an SDK or credentials.
 
 - Protected profile and timeline writes after values are restored. Nora deletion now checks the answer revision. Older browser refreshes cannot replace newer access decisions, and an open care form stays bound to its original child.

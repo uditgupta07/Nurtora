@@ -4,26 +4,32 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Pillow dependency remediation
+
+- Private main now includes all three previously pending commits, ending at `67d288b`. [Actions run 51143041349](https://github.com/uditgupta07/Nurtora/actions/runs/51143041349) passed the Docker and application job and failed the Python dependency audit on [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). Pillow 13.0.0 was the latest available release with no published patch.
+- Replaced Pillow in the health-scan subprocess and test fixtures with pinned OpenCV headless and NumPy. Existing PDFium renders and creates image-only PDFs. JPEG/PNG conversion retains the size, transparency, orientation, metadata and animation controls. Existing document bytes, access rules and Nora provider configuration are unchanged. The normal security audit remains active. Native image parsing still requires the existing process limits and synthetic-data boundary.
+- Local verification passed: direct dependency audit (zero known vulnerabilities), pip check, Python regression suite and added JPEG/PNG orientation test, optional Gemini SDK contract tests, lint, 13 Node tests, production build and health browser checks. This remediation is subject to the next GitHub Actions run and has not been independently verified on the live hosted service.
+
 ## Nora knowledge and retrieval
 
 - Indexed 32 public translated sections and games from the existing authored library. Saved answers include versioned evidence and registry citations. Clinical boundaries, age rules and authorized context stay local. No database migration, live AI call or new medical guidance.
 - Added optional Google GenAI SDK support for constrained play planning, separate Gemini consent, independently configured generation and embedding models, bounded retries, local fallback and usage totals. See [architecture and setup](docs/AI-SAFETY.md#knowledge-and-retrieval).
 - All 67 Python tests passed with the optional SDK and mocked HTTP. The default installation passed 66 with the SDK-only check skipped. Also passed 13 Node tests, client production build, lint, compilation, dependency checks, five browser suites, mobile Gemini opt-in with online calls disabled and the isolated Render-style HTTPS simulation.
-- GitHub reported public visibility. The two earlier commits and this milestone remain local. After private visibility is verified, run the repository start and finish workflow and check CI. Render has not been updated.
+- Published on private GitHub main at `67d288b`. The subsequent application and Docker job passed. The dependency audit reported the Pillow issue documented above.
 
 ## Stabilization verification
 
 - Migration 014 prevents old edits and deletes from succeeding after another session changes and restores profile or record values. The regression test failed for both resources before the fix. Nora now verifies ownership and child scope before checking the revision on deletion. Direct clients must send the revision query parameter.
 - A delayed refresh can no longer restore a withdrawn note. A care form closes if its child disappears instead of following the next sibling. The browser checks include delayed response delivery, a 360-pixel phone and a two-tab Nora deletion conflict.
 - Passed 57 Python tests, 13 Node tests, production build, lint, dependency and compilation checks, five browser suites and the local HTTPS Render simulation. A disposable migration 013 database kept its restricted note and revision through upgrade and repeat initialization. Integrity and foreign key checks passed.
-- Publication remains blocked by public GitHub visibility. Review the unpublished commits after private visibility is restored and follow the synchronization checkpoint below. No live deployment or hosted CI verification for this milestone.
+- Published to private main in the three-commit synchronization.
 
 ## Individual note sharing
 
 - Owners choose readers in Quick log or Care history. Existing notes keep Daily care sharing. Parents retain access. Selected caregivers and viewers need an active grant for the child and category. Editing their grant or rejoining requires a new selection.
 - Migration 013 stores the audience separately and protects sharing changes with the record revision. Server filtering covers reads, exports and direct writes, even by a former author. Reports have no note metric and Nora continues to exclude standalone notes. Other record types keep their own rules.
 - Verified with 56 Python and 13 Node tests, lint, dependency checks, compilation, production build and five browser suites plus the isolated HTTPS demo simulation. Two-browser checks covered mobile creation, history, handover and withdrawal while a note is open. Refresh cannot recall earlier downloads.
-- Publication was paused because GitHub reported public visibility during verification. Keep this milestone local until the authenticated integration confirms private visibility. Then run `python scripts/sync.py start`, review unpublished commits, run `python scripts/sync.py finish` and verify CI before continuing.
+- Published to private main after authenticated visibility verification.
 
 ## Source control and project handover
 

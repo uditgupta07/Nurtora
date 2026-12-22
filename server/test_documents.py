@@ -11,7 +11,13 @@ from zipfile import ZipFile
 
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from PIL import Image, PngImagePlugin
+import cv2
+import numpy as np
+import pypdfium2 as pdfium
+import struct
+import zlib
+
+from .scan import append_page, photo, PNG
 
 from .app import create_app
 from .backup import restore, save, write_new
@@ -20,14 +26,25 @@ from .storage import session, stamp, uid
 
 
 def scan(fmt="PNG", count=1):
-    photo = Image.new("RGB", (320, 200), "ivory")
-    file = BytesIO()
-    tags = PngImagePlugin.PngInfo()
-    tags.add_text("Title", "PRIVATE-SAMPLE-TAG")
-    photo.save(
-        file, fmt, pnginfo=tags, save_all=count > 1, append_images=[photo] * (count - 1)
-    )
-    return base64.b64encode(file.getvalue()).decode()
+    pixels = np.full((200, 320, 3), 240, np.uint8)
+    if fmt == "PDF":
+        file = BytesIO()
+        with pdfium.PdfDocument.new() as doc:
+            for _ in range(count):
+                append_page(doc, pixels)
+            doc.save(file)
+        data = file.getvalue()
+    else:
+        data = tagged_png(pixels, b"Title\0PRIVATE-SAMPLE-TAG")
+    return base64.b64encode(data).decode()
+
+
+def tagged_png(pixels, tag):
+    _, encoded = cv2.imencode(".png", pixels)
+    data = encoded.tobytes()
+    body = b"tEXt" + tag
+    chunk = struct.pack(">I", len(tag)) + body + struct.pack(">I", zlib.crc32(body))
+    return data[:33] + chunk + data[33:]
 
 
 class Documents(unittest.TestCase):
@@ -71,6 +88,46 @@ class Documents(unittest.TestCase):
         self.assertEqual(200, r.status_code, r.text[:160])
         return r.json()["items"][0]["id"]
 
+    def test_converter_rejects_animation_and_composites_transparency(self):
+        pixels = np.zeros((20, 30, 4), np.uint8)
+        pixels[:, :, :3] = [0, 0, 255]
+        raw = tagged_png(pixels, b"Title\0PRIVATE")
+        jpeg = photo(raw)
+        result = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+        self.assertTrue((result >= 250).all())
+        anim = b"acTL" + struct.pack(">II", 2, 0)
+        chunk = struct.pack(">I", 8) + anim + struct.pack(">I", zlib.crc32(anim))
+        with self.assertRaises(ValueError):
+            photo(raw[:33] + chunk + raw[33:])
+        with self.assertRaises(ValueError):
+            photo(PNG)
+
+    def test_photo_orientation_and_jpeg_input(self):
+        pixels = np.full((20, 30, 3), 200, np.uint8)
+        tiff = (
+            b"II"
+            + struct.pack("<HIH", 42, 8, 1)
+            + struct.pack("<HHIHH", 274, 3, 1, 6, 0)
+            + struct.pack("<I", 0)
+        )
+        png = tagged_png(pixels, b"Title\0sample")
+        body = b"eXIf" + tiff
+        chunk = (
+            struct.pack(">I", len(tiff)) + body + struct.pack(">I", zlib.crc32(body))
+        )
+        png = png[:33] + chunk + png[33:]
+        jpeg = cv2.imencode(".jpg", pixels)[1].tobytes()
+        exif = b"Exif\0\0" + tiff
+        jpeg = (
+            jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + jpeg[2:]
+        )
+        for source in (png, jpeg):
+            with self.subTest(source=source[:8]):
+                result = cv2.imdecode(
+                    np.frombuffer(photo(source), np.uint8), cv2.IMREAD_COLOR
+                )
+                self.assertEqual((30, 20), result.shape[:2])
+
     def test_photo_privacy_metadata_export_and_cascade(self):
         self.assertEqual([], self.owner.get(self.route).json()["items"])
         self.assertFalse(key_file(self.path).exists())
@@ -80,7 +137,12 @@ class Documents(unittest.TestCase):
         self.assertEqual("image/jpeg", r.headers["content-type"])
         self.assertIn("attachment", r.headers["content-disposition"])
         self.assertEqual("no-store", r.headers["cache-control"])
-        self.assertEqual((320, 200), Image.open(BytesIO(r.content)).size)
+        self.assertEqual(
+            (200, 320),
+            cv2.imdecode(np.frombuffer(r.content, np.uint8), cv2.IMREAD_COLOR).shape[
+                :2
+            ],
+        )
         self.assertNotIn(b"PRIVATE-SAMPLE-TAG", r.content)
         with session(self.path) as db:
             meta, body = db.execute(
@@ -205,11 +267,10 @@ class Documents(unittest.TestCase):
 
     def test_large_photo_and_sibling_separation(self):
         # A valid PNG with a large metadata block exercises the dedicated request ceiling.
-        out = BytesIO()
-        tags = PngImagePlugin.PngInfo()
-        tags.add_text("Description", "x" * 800000)
-        Image.new("RGB", (200, 200)).save(out, "PNG", pnginfo=tags)
-        encoded = base64.b64encode(out.getvalue()).decode()
+        data = tagged_png(
+            np.zeros((200, 200, 3), np.uint8), b"Description\0" + b"x" * 800000
+        )
+        encoded = base64.b64encode(data).decode()
         self.assertGreater(len(encoded), 1000000)
         ident = self.add(content=encoded)
         response = self.owner.post(
