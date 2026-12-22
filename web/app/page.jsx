@@ -498,6 +498,14 @@ export default function App() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [state]);
+  useEffect(() => {
+    if (
+      modal?.kind === "note" &&
+      modal.item &&
+      !state?.records.some((r) => r.id === modal.item.id)
+    )
+      open(null);
+  }, [state, modal]);
   const hosted = state?.hosted;
   const ready = !!state;
   useEffect(() => {
@@ -545,12 +553,19 @@ export default function App() {
     prefs: (preferences) =>
       mutate("user", { preferences, revision: state.user.revision }, "PATCH"),
     ask: (q) => go("Ask AI", q),
-    save: (kind, title, data = {}, at) => {
+    save: (kind, title, data = {}, at, noteReaders) => {
       if (!editable(kind)) {
         toast("Your family has limited access to this care category.");
         return Promise.resolve(null);
       }
-      return mutate("records", { childId: child.id, kind, title, data, at });
+      return mutate("records", {
+        childId: child.id,
+        kind,
+        title,
+        data,
+        at,
+        noteReaders,
+      });
     },
     patch: (id, body) =>
       mutate(

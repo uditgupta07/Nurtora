@@ -1,8 +1,15 @@
 # Nurtora development status
 
-**21 December 2026 · Local Phase 2 cross-tab plan and Nora edit protection.** This is a working synthetic-data demonstration for adults. No deployment, real payment, real consultation, external model call or professional sign-off. Do not enter real family or health information.
+**Phase 2 - Owner-controlled sharing for standalone notes.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies twelve SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies thirteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Individual note sharing
+
+- Owners choose readers in Quick log or Care history. Existing notes keep Daily care sharing. Parents retain access. Selected caregivers and viewers need an active grant for the child and category. Editing their grant or rejoining requires a new selection.
+- Migration 013 stores the audience separately and protects sharing changes with the record revision. Server filtering covers reads, exports and direct writes, even by a former author. Reports have no note metric and Nora continues to exclude standalone notes. Other record types keep their own rules.
+- Verified with 56 Python and 13 Node tests, lint, dependency checks, compilation, production build and five browser suites plus the isolated HTTPS demo simulation. Two-browser checks covered mobile creation, history, handover and withdrawal while a note is open. Refresh cannot recall earlier downloads.
+- Publication was paused because GitHub reported public visibility during verification. Keep this milestone local until the authenticated integration confirms private visibility. Then run `python scripts/sync.py start`, review unpublished commits, run `python scripts/sync.py finish` and verify CI before continuing.
 
 ## Source control and project handover
 
@@ -16,7 +23,7 @@ The security fix is published as [v0.1.1](https://github.com/uditgupta07/Nurtora
 
 - Prepared a private-code Free Docker Blueprint, dynamic container port, readiness check, strict Render origin and host checks, expiring secure sessions, separate seeded temporary SQLite families and reset notices. Hosted registration, email, external AI, speech, document routes and operator access are disabled. Windows loopback and local Compose remain separate.
 - Passed 55 Python tests, 13 client tests, lint, dependency checks, static production build, five existing Chromium suites including 85 responsive layouts and a local HTTPS simulation on mobile and desktop. The simulation covers access rejection, secure login, reload, main screens, local Nora, family invites, restricted features and logout. Added a protected container smoke check to CI.
-- Private visibility reconfirmed for synchronization. Live Render verification remains pending. Follow the [Render runbook](docs/DEPLOYMENT.md#temporary-render-demo), confirm available free usage and private repository access, apply the Blueprint and verify the assigned URL before sharing. No real family records permitted.
+- The previous Render deployment passed health and unauthenticated gate checks. Authenticated live verification remains pending. This local milestone has not been deployed. No real family records permitted.
 
 ## Latest implementation
 
@@ -71,7 +78,7 @@ The starting tree contained the app source, a compiled web export and early test
 | Phase | Verified or implemented locally | Remaining gates |
 | --- | --- | --- |
 | 1 · Foundation and MVP | Email account lifecycle, progressive setup, multiple child profiles, personalised home, meal swaps and allergy filtering, activities, advice, Nora, myth checking and settings. Tested locally with the fictional 8-month demo and a new account. | Independent paediatric, nutrition, language and emergency review. Google, SMTP and remote play need configuration. Apple and phone login remain planned. |
-| 2 · Daily care | Sleep timer, feeding, diapers, observations, measurement charts, encrypted document copies, shared calendar, handovers, manual check-ups, lessons, a printable visit summary, five category controls, selected sibling grants, invitation cancellation and revision checks. | Production-grade document handling, reviewed vaccine automation, validated growth interpretation, push, per-record grants and versioning for remaining edits. |
+| 2 · Daily care | Sleep timer, feeding, diapers, observations, measurement charts, encrypted document copies, shared calendar, handovers, manual check-ups, lessons, a printable visit summary, five category controls, selected sibling grants, invitation cancellation and revision checks. | Production-grade document handling, reviewed vaccine automation, validated growth interpretation, push, restrictions for other record kinds and versioning for remaining edits. |
 | 3 · Personalisation | Local source retrieval and English, Hindi and Hinglish responses for covered topics. Memory controls, device-dependent speech, family explanation, practice simulator and wellbeing. | Broader dialogue evaluation, embeddings, reviewed regional translations, voice/device trials, safe image/OCR and document understanding. |
 | 4 · Commercial | Free, Premium and Family simulations, trial, coupon, plan change history, synthetic expert appointments and separate local admin with incident tools, snapshot review and explicit recipe publication. | No money or expert service is live. Need entitlements, provider and store verification, real professional credentials, secure video/messages and audited publication controls. |
 | 5 · Release preparation | Production client build, loopback launch, backup drill, safety tests, hosted Docker verification, security and deployment notes. | Production requires TLS, encrypted primary storage, PostgreSQL policies, independent security, legal and accessibility reviews, monitoring and operational recovery exercises. |
@@ -91,6 +98,6 @@ The starting tree contained the app source, a compiled web export and early test
 
 ## Next development step
 
-Next, add owner-controlled per-record restrictions for shared notes. Verify that existing child and category limits remain in force in the timeline, exports, handovers and Nora context. Notification delivery remains open. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
+After private synchronization, trace in-app reminder delivery across reloads, child switches, access changes and completion. Reproduce missed or duplicate alerts with synthetic tests before changing delivery logic. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
 
 See [security review](docs/SECURITY.md), [deployment and costs](docs/DEPLOYMENT.md) and [AI evaluation](docs/AI-SAFETY.md).

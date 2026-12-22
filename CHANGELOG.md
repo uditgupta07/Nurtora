@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Owners can limit a standalone note to parents or selected people with Daily care access. Existing notes keep their current audience until edited.
+
 - Added a protected Render demo configuration with temporary fictional families, restricted integrations, secure sessions and separate local HTTPS and container checks.
 
 - Protected simulated plan changes across owner and operator sessions and private Nora bookmark and feedback edits across tabs. These writes now require the revision seen at edit time. Conflicts prompt review before resubmission.

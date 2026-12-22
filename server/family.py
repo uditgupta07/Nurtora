@@ -23,6 +23,8 @@ from .storage import (
     scoped_ids,
     settings_revision,
     member_categories,
+    note_grants,
+    note_visible,
     record_access,
     revision,
     session,
@@ -54,7 +56,11 @@ class ChildPatch(Input):
     profile: dict | None = None
 
 
-class Record(Input):
+class NoteSharing(Input):
+    noteReaders: list[str] | None = None
+
+
+class Record(NoteSharing):
     childId: str
     kind: str
     at: str | None = None
@@ -62,7 +68,7 @@ class Record(Input):
     data: dict = Field(default_factory=dict)
 
 
-class RecordPatch(Input):
+class RecordPatch(NoteSharing):
     revision: str | None = None
     at: str | None = None
     title: str | None = Field(default=None, min_length=1, max_length=2000)
@@ -468,6 +474,28 @@ def create_routine(payload: Routine, req: Request):
         return state(db, cookie(req))
 
 
+def save_sharing(db, payload, role, family, child, kind, record):
+    if "noteReaders" not in payload.model_fields_set:
+        return
+    check(role == "owner")
+    check(kind == "note", "Only notes support individual sharing.", 422)
+    readers = payload.noteReaders
+    if readers is not None:
+        eligible = note_grants(db, family, child)
+        check(
+            set(readers) <= set(eligible.values()),
+            "Access changed. Review who can see this note.",
+            409,
+        )
+        readers = json.dumps(sorted(set(readers)))
+    db.execute(
+        """INSERT INTO note_sharing(record, readers) VALUES (?,?)
+        ON CONFLICT(record) DO UPDATE SET readers=excluded.readers, version=version+1
+        WHERE readers IS NOT excluded.readers""",
+        (record, readers),
+    )
+
+
 @router.post("/records")
 def new_record(payload: Record, req: Request):
     with session(req.app.state.db) as db:
@@ -481,10 +509,11 @@ def new_record(payload: Record, req: Request):
         at = payload.at or stamp()
         data = validate_record(payload.kind, payload.title, payload.data, at)
         check_link(db, payload.kind, payload.data)
+        record = uid()
         db.execute(
             "INSERT INTO records VALUES(?,?,?,?,?,?,?)",
             (
-                uid(),
+                record,
                 payload.childId,
                 user,
                 payload.kind,
@@ -493,6 +522,7 @@ def new_record(payload: Record, req: Request):
                 data,
             ),
         )
+        save_sharing(db, payload, role, family, payload.childId, payload.kind, record)
         audit(db, user, "entry.added")
         return state(db, cookie(req))
 
@@ -500,12 +530,17 @@ def new_record(payload: Record, req: Request):
 def editable(db, cookie_value, id, expected):
     user, family, role = account(db, cookie_value)
     row = db.execute(
-        """SELECT r.* FROM records r JOIN children c ON c.id=r.child
+        """SELECT r.*,s.readers,s.version sharing_version FROM records r JOIN children c ON c.id=r.child
+                        LEFT JOIN note_sharing s ON s.record=r.id
                         WHERE r.id=? AND c.family=?""",
         (id, family),
     ).fetchone()
     check(
         row
+        and (
+            row["readers"] is None
+            or note_visible(row, role, note_grants(db, family, row["child"]).get(user))
+        )
         and record_access(
             row["kind"],
             role,
@@ -522,13 +557,13 @@ def editable(db, cookie_value, id, expected):
         "Another caregiver changed this entry. Reopen the latest version to edit it.",
         409,
     )
-    return user, row
+    return user, family, role, row
 
 
 @router.patch("/records/{id}")
 def change_record(id: str, payload: RecordPatch, req: Request):
     with session(req.app.state.db) as db:
-        user, row = editable(db, cookie(req), id, payload.revision)
+        user, family, role, row = editable(db, cookie(req), id, payload.revision)
         title, at = payload.title or row["title"], payload.at or row["at"]
         previous = json.loads(row["data"])
         merged = previous | (payload.data or {})
@@ -542,6 +577,7 @@ def change_record(id: str, payload: RecordPatch, req: Request):
             "UPDATE records SET title=?,at=?,data=? WHERE id=?",
             (title.strip(), at, data, id),
         )
+        save_sharing(db, payload, role, family, row["child"], row["kind"], id)
         audit(db, user, "entry.updated")
         return state(db, cookie(req))
 
@@ -549,7 +585,7 @@ def change_record(id: str, payload: RecordPatch, req: Request):
 @router.delete("/records/{id}")
 def remove_record(id: str, req: Request, revision: str | None = None):
     with session(req.app.state.db) as db:
-        user, _ = editable(db, cookie(req), id, revision)
+        user, _, _, _ = editable(db, cookie(req), id, revision)
         db.execute("DELETE FROM records WHERE id=?", (id,))
         audit(db, user, "entry.deleted")
         return state(db, cookie(req))

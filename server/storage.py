@@ -271,7 +271,10 @@ def set_plan(db, family, plan, cycle, expected, coupon="", trial=False):
 
 
 def revision(row):
-    return digest(json.dumps([row[k] for k in ("id", "at", "title", "data")]))
+    fields = [row[k] for k in ("id", "at", "title", "data")]
+    if "sharing_version" in row.keys() and row["sharing_version"] is not None:
+        fields.append(row["sharing_version"])
+    return digest(json.dumps(fields))
 
 
 def child_revision(child):
@@ -311,6 +314,28 @@ def grant_revision(row):
                 ],
             ]
         )
+    )
+
+
+def note_grants(db, family, child):
+    """Bind explicit readers to the current grant, never a future re-invitation."""
+    return {
+        row["user"]: grant_revision(row)
+        for row in db.execute(
+            """SELECT * FROM members WHERE family=? AND role IN ('viewer','caregiver')
+            AND (expires IS NULL OR expires>=?)""",
+            (family, stamp()[:10]),
+        )
+        if (row["scope"] is None or child in scoped_ids(row))
+        and (row["categories"] is None or "daily" in json.loads(row["categories"]))
+    }
+
+
+def note_visible(row, role, grant):
+    return (
+        row["readers"] is None
+        or role in {"owner", "parent"}
+        or grant in json.loads(row["readers"])
     )
 
 
@@ -373,17 +398,32 @@ def state(db, cookie):
 
     visible_ids = {c["id"] for c in children}
     records = []
+    grants = {}
     for r in db.execute(
-        """SELECT r.*,u.name author FROM records r JOIN children c ON c.id=r.child
+        """SELECT r.*,u.name author,s.readers,s.version sharing_version FROM records r JOIN children c ON c.id=r.child
+            LEFT JOIN note_sharing s ON s.record=r.id
             LEFT JOIN users u ON u.id=r.user WHERE c.family=? ORDER BY r.at DESC,r.rowid DESC""",
         (f,),
     ):
         if r["child"] in visible_ids and record_access(
             r["kind"], role, r["user"] == u, categories=categories
         ):
+            audience = {}
+            if r["readers"] is not None:
+                child_id = r["child"]
+                if child_id not in grants:
+                    grants[child_id] = note_grants(db, f, child_id)
+                eligible = grants[child_id]
+                if not note_visible(r, role, eligible.get(u)):
+                    continue
+                if role == "owner":
+                    audience["noteReaders"] = sorted(
+                        set(json.loads(r["readers"])) & set(eligible.values())
+                    )
             records.append(
                 {
                     "id": r["id"],
+                    **audience,
                     "revision": revision(r),
                     "childId": r["child"],
                     "kind": r["kind"],

@@ -2,7 +2,7 @@
 
 See [PROGRESS.md](PROGRESS.md#next-development-step) for current priorities and [docs/TRACKER.md](docs/TRACKER.md) for the full list.
 
-- Implement owner-controlled per-record restrictions within existing child and category permissions. Start with shared notes and verify exports, handovers and Nora context. Then evaluate notification delivery.
+- Audit reminder delivery across reloads, child changes, permission changes and completion. Add regression tests for missed or duplicate in-app reminders before considering external push. Evaluate other shared record types separately from the completed standalone note controls.
 - Verify Google sign-in and SMTP with authorised configured credentials.
 - Obtain independent professional review of recipes, Indian vaccination guidance, growth references and regional health content.
 - Evaluate production document processing, managed encryption, key recovery, retention, privacy and security controls.

@@ -377,6 +377,152 @@ class TestWorkspace(unittest.TestCase):
         )
         self.assertEqual(403, second.patch(route, json={"name": "Blocked"}).status_code)
 
+    def test_note_sharing_is_atomic_scoped_and_versioned(self):
+        child = self.demo()["children"][0]["id"]
+        sibling = self.ok(
+            self.c.post("/api/children", json={"name": "Sibling", "dob": "2023-07-04"})
+        )["children"]
+        other = next(c["id"] for c in sibling if c["id"] != child)
+        guest, viewer, parent = self.client(), self.client(), self.client()
+        person = self.demo(guest)["user"]["id"]
+        self.demo(viewer)
+        self.demo(parent)
+
+        def join(client, role):
+            body = {"role": role}
+            if role != "parent":
+                body.update(childId=child, categories=["daily"])
+            code = self.ok(self.c.post("/api/invite", json=body))["inviteCode"]
+            self.ok(client.post("/api/join", json={"code": code}))
+
+        join(guest, "caregiver")
+        join(viewer, "viewer")
+        join(parent, "parent")
+
+        def grant():
+            return next(
+                m["revision"]
+                for m in self.ok(self.c.get("/api/state"))["family"]["members"]
+                if m["id"] == person
+            )
+
+        reader = grant()
+        body = {
+            "kind": "note",
+            "childId": child,
+            "title": "Quiet reading",
+            "noteReaders": [reader],
+        }
+        for invalid in (dict(body, childId=other), dict(body, noteReaders=["unknown"])):
+            self.assertEqual(409, self.c.post("/api/records", json=invalid).status_code)
+        self.assertEqual(
+            422, self.c.post("/api/records", json=dict(body, kind="mood")).status_code
+        )
+        self.assertNotIn("Quiet reading", self.c.get("/api/state").text)
+        for client in (guest, parent):
+            self.assertEqual(403, client.post("/api/records", json=body).status_code)
+
+        def note(snapshot):
+            return next(r for r in snapshot["records"] if r["title"] == "Quiet reading")
+
+        first = note(self.ok(self.c.post("/api/records", json=body)))
+        url = "/api/records/" + first["id"]
+        self.assertEqual([reader], first["noteReaders"])
+        for client in (guest, parent):
+            self.assertNotIn("noteReaders", note(self.ok(client.get("/api/export"))))
+        for path in ("/api/state", "/api/export"):
+            self.assertNotIn("Quiet reading", viewer.get(path).text)
+        self.assertEqual(
+            403,
+            parent.patch(
+                url, json={"revision": first["revision"], "noteReaders": None}
+            ).status_code,
+        )
+        self.ok(
+            parent.patch(
+                url, json={"revision": first["revision"], "data": {"note": "A story"}}
+            )
+        )
+        current = note(self.ok(self.c.get("/api/state")))
+        self.assertEqual([reader], current["noteReaders"])
+        self.assertEqual(
+            409,
+            self.c.patch(
+                url, json={"revision": first["revision"], "noteReaders": None}
+            ).status_code,
+        )
+        with patch("server.nora.answer", return_value={"text": "Example"}) as answer:
+            self.ok(
+                viewer.post(
+                    "/api/nora", json={"childId": child, "question": "Any ideas?"}
+                )
+            )
+            self.assertNotIn("Quiet reading", str(answer.call_args))
+        for categories in ([], ["daily"]):
+            self.ok(
+                self.c.patch(
+                    "/api/members/" + person + "/access",
+                    json={"revision": grant(), "categories": categories},
+                )
+            )
+            self.assertNotIn("Quiet reading", guest.get("/api/state").text)
+        self.assertEqual([], note(self.ok(self.c.get("/api/state")))["noteReaders"])
+        self.assertEqual(
+            409,
+            self.c.patch(
+                url, json={"revision": current["revision"], "noteReaders": [reader]}
+            ).status_code,
+        )
+        current = note(
+            self.ok(
+                self.c.patch(
+                    url,
+                    json={"revision": current["revision"], "noteReaders": [grant()]},
+                )
+            )
+        )
+        note(self.ok(guest.get("/api/state")))
+        self.ok(self.c.delete("/api/members/" + person, params={"revision": grant()}))
+        join(guest, "caregiver")
+        self.assertNotIn("Quiet reading", guest.get("/api/export").text)
+        shared = note(
+            self.ok(
+                self.c.patch(
+                    url, json={"revision": current["revision"], "noteReaders": None}
+                )
+            )
+        )
+        note(self.ok(viewer.get("/api/state")))
+        self.assertEqual(
+            409,
+            self.c.delete(url, params={"revision": current["revision"]}).status_code,
+        )
+        self.ok(self.c.delete(url, params={"revision": shared["revision"]}))
+        with session(self.path) as db:
+            self.assertIsNone(
+                db.execute(
+                    "SELECT 1 FROM note_sharing WHERE record=?", (first["id"],)
+                ).fetchone()
+            )
+
+        del body["noteReaders"]
+        original = note(self.ok(guest.post("/api/records", json=body)))
+        url = "/api/records/" + original["id"]
+        change = {"revision": original["revision"], "noteReaders": []}
+        self.assertEqual(403, guest.patch(url, json=change).status_code)
+        private = note(self.ok(self.c.patch(url, json=change)))
+        self.assertNotEqual(original["revision"], private["revision"])
+        self.assertNotIn("Quiet reading", guest.get("/api/export").text)
+        self.assertEqual(
+            404,
+            guest.patch(
+                url, json={"revision": private["revision"], "title": "Edited"}
+            ).status_code,
+        )
+        self.assertEqual(
+            404, guest.delete(url, params={"revision": private["revision"]}).status_code
+        )
+
     def test_nora_rechecks_category_changes_before_saving_response(self):
         child = self.demo()["children"][0]["id"]
         guest = self.client()

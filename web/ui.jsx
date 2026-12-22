@@ -247,6 +247,11 @@ export function List({ items, ctx, empty = "No entries yet.", dated = true }) {
                 {dated ? dateLabel(r.at) + " · " : ""}
                 {clock(r.at)} · {r.author}
               </small>
+              {r.noteReaders && (
+                <small>
+                  {r.noteReaders.length ? "Selected readers" : "Parents only"}
+                </small>
+              )}
               {details(r) && <small>{details(r)}</small>}
             </span>
           </button>
@@ -279,6 +284,55 @@ const types = {
   wellbeing: ["Content", "Tired", "Overwhelmed", "Hopeful", "Need a break"],
 };
 import { ActiveSleep, StartSleep } from "./sleep";
+function NoteAudience({ ctx, readers, change }) {
+  const eligible = ctx.state.family.members.filter(
+    (m) =>
+      ["caregiver", "viewer"].includes(m.role) &&
+      (!m.childIds || m.childIds.includes(ctx.child.id)) &&
+      (!m.categories || m.categories.includes("daily")),
+  );
+  return (
+    <fieldset className="categoryFields">
+      <legend>Who can see this note?</legend>
+      <small>
+        Parents always have access. Leave everyone unchecked for parents only.
+      </small>
+      <label className="categoryOption">
+        <input
+          type="checkbox"
+          checked={readers == null}
+          onChange={(e) => change(e.target.checked ? null : [])}
+        />
+        Everyone with Daily care access, including future members
+      </label>
+      {readers != null && (
+        <>
+          {eligible.map((m) => (
+            <label key={m.id} className="categoryOption">
+              <input
+                type="checkbox"
+                checked={readers.includes(m.revision)}
+                onChange={(e) =>
+                  change(
+                    e.target.checked
+                      ? [...readers, m.revision]
+                      : readers.filter((id) => id !== m.revision),
+                  )
+                }
+              />
+              {m.name} ({m.role})
+            </label>
+          ))}
+          <small>
+            {readers.length
+              ? "Changing someone's family access removes them from this selection."
+              : "Parents only"}
+          </small>
+        </>
+      )}
+    </fieldset>
+  );
+}
 export function Entry({ ctx, entry, onClose }) {
   const { item: r, kind, at, defaults } = entry,
     d = r?.data || defaults || {},
@@ -287,6 +341,7 @@ export function Entry({ ctx, entry, onClose }) {
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
   const readOnly = !ctx.canWrite(kind, r);
+  const [noteReaders, setReaders] = useState(undefined);
   const [invalidMeasurement, warn] = useState(false);
   async function submit(e) {
     e.preventDefault();
@@ -315,8 +370,14 @@ export function Entry({ ctx, entry, onClose }) {
     const title = f.title?.trim() || label;
     setBusy(true);
     let result = r
-      ? await ctx.patch(r.id, { title, data, at: f.at, revision: r.revision })
-      : await ctx.save(kind, title, data, f.at);
+      ? await ctx.patch(r.id, {
+          title,
+          data,
+          at: f.at,
+          revision: r.revision,
+          noteReaders,
+        })
+      : await ctx.save(kind, title, data, f.at, noteReaders);
     setBusy(false);
     if (result) {
       ctx.toast(label + " saved");
@@ -500,6 +561,13 @@ export function Entry({ ctx, entry, onClose }) {
             maxLength={1200}
             defaultValue={d.note}
           />
+          {ctx.owner && kind === "note" && (
+            <NoteAudience
+              ctx={ctx}
+              readers={noteReaders === undefined ? r?.noteReaders : noteReaders}
+              change={setReaders}
+            />
+          )}
           {!readOnly && (
             <button disabled={busy} className="btn">
               <Check size={18} /> Save {label.toLowerCase()}

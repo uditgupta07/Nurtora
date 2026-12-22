@@ -113,6 +113,71 @@ async function test() {
       false,
     );
     await a.reload();
+    await a.locator(".hero").waitFor();
+    await a.setViewportSize({ width: 390, height: 844 });
+    await a
+      .locator(".quick")
+      .getByRole("button", { name: "Note", exact: true })
+      .click();
+    const title = "Quiet story time";
+    await a.locator("dialog [name=title]").fill(title);
+    await a
+      .getByRole("checkbox", { name: /Everyone with Daily care/ })
+      .uncheck();
+    await a.getByText("Parents only", { exact: true }).waitFor();
+    assert.ok(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
+    await capture(a, "note-sharing");
+    await btn(a, "Save note");
+    await a.locator("dialog").waitFor({ state: "hidden" });
+    await a.setViewportSize({ width: 1280, height: 720 });
+    async function checkNote(visible) {
+      await b.reload();
+      await b.locator(".hero").waitFor();
+      for (const page of ["History", "Reports", "Family"]) {
+        await btn(b, page === "History" ? "View history" : page);
+        const area = b
+          .locator(
+            page === "Family"
+              ? ".handover"
+              : page === "History"
+                ? ".historyFilters"
+                : "main",
+          )
+          .first();
+        await area.waitFor();
+        if (page === "History")
+          await b.getByLabel("Search entries").fill(title);
+        if (visible && page !== "Reports")
+          await b.getByText(title, { exact: true }).first().waitFor();
+        else assert.equal(await b.getByText(title, { exact: true }).count(), 0);
+      }
+    }
+    await checkNote(false);
+    await btn(b, "Home");
+    await btn(a, "View history");
+    await a.getByLabel("Search entries").fill(title);
+    await a.getByText(title, { exact: true }).first().click();
+    await a.getByRole("checkbox", { name: /\(caregiver\)/ }).check();
+    await btn(a, "Save note");
+    await a.locator("dialog").waitFor({ state: "hidden" });
+    await checkNote(true);
+    await btn(b, "Home");
+    await btn(b, "View history");
+    await b.getByLabel("Search entries").fill(title);
+    await b.getByText(title, { exact: true }).first().click();
+    await b.locator("dialog").waitFor();
+    assert.equal(await b.getByText("Who can see this note?").count(), 0);
+    await a.getByText(title, { exact: true }).first().click();
+    await a.getByRole("checkbox", { name: /\(caregiver\)/ }).uncheck();
+    await btn(a, "Save note");
+    await a.locator("dialog").waitFor({ state: "hidden" });
+    await b.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await b.locator("dialog").waitFor({ state: "hidden" });
+    await b.getByText("0 entries", { exact: true }).waitFor();
+    await btn(b, "Home");
+    await a.reload();
     await btn(a, "Family");
     await a.getByRole("button", { name: /Edit access for/ }).click();
     await box("Sibling").check();
@@ -202,7 +267,7 @@ async function test() {
       "Changed elsewhere",
     );
     console.log(
-      "PASS Two browser sessions, sibling privacy, stale write notice and revoked access",
+      "PASS Two browser sessions, note sharing and withdrawal, sibling privacy, stale write notice and revoked access",
     );
   } finally {
     await browser.close();
