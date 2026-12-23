@@ -1,8 +1,17 @@
 # Nurtora development status
 
-**Offline and reconnection experience.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Family caregiver handover.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies sixteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Family caregiver handover
+
+Continued from local `8c944ae`. Family previously showed today's latest logs and unfinished tasks only. Home now links to Family for schedule readers. Family shows today's authorized totals, an active sleep timer where allowed, and the last entry per visible care category across 24 hours. The plan preview includes unfinished tasks from today forward, open reminders and current or future visits. Expand to see all pending items or open Calendar.
+
+- Each child has one current note shared through Schedule & handover. Owners, parents and authorized caregivers can write. Authorized viewers can read. This is a shared message, separate from private timeline notes. Only the saved message, current author name and India timestamp appear in the handover. Drafts stay in the active editor.
+- Migration 016 gives each child a unique note with server-controlled attribution and a revision even after clearing. A stale save returns 409. Review the current note and merge changes manually before saving again. Ordinary polls, resume and reconnect retrieve authorized state. Changing profile, leaving Family, reloading or losing access discards the draft.
+- Passed 73 Python tests, 16 JavaScript tests, production export, lint, compilation, pip check and eight Chromium suites (handover, offline, family, reminders, browser, conflicts, usability and health). The handover test used desktop and mobile browser contexts with synthetic data. Python and npm audits found no known vulnerabilities.
+- Verified upgrade from schema 015 on a disposable fixture, repeated startup, unchanged existing records, child deletion and foreign keys. No external AI, notifications, push or deployment.
 
 ## Offline and reconnection experience
 

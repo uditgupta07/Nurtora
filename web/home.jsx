@@ -406,6 +406,11 @@ export function Home(ctx) {
               ctx={ctx}
               empty="Nothing coming up. Add a reminder or visit in Calendar."
             />
+            <LinkRow
+              title="Open handover"
+              sub={"Recent care and plans for " + child.name}
+              onClick={() => go("Family")}
+            />
           </section>
         )}
         <section className="panel">

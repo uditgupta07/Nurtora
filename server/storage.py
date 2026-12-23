@@ -526,6 +526,19 @@ def state(db, cookie):
         else "local",
         "family": shared,
         "children": children,
+        "handovers": [
+            dict(row)
+            for row in db.execute(
+                """SELECT h.child childId,h.body text,h.updated at,h.revision,
+                   COALESCE(u.name,'Former caregiver') author FROM handovers h
+                   JOIN children c ON c.id=h.child LEFT JOIN users u ON u.id=h.author
+                   WHERE c.family=?""",
+                (f,),
+            )
+            if row["childId"] in visible_ids
+        ]
+        if record_access("task", role, False, categories=categories)
+        else [],
         "timers": [
             dict(r)
             for r in db.execute(

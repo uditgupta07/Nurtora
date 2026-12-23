@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Family caregiver handover
+
+- Added a Home shortcut, recent care across midnight and a pending schedule preview with Calendar access.
+- Added one shared, versioned handover per child with author and India time. Conflicts keep the local draft for review. Schedule permissions apply to reads, writes and exports.
+
 ## Offline and reconnection experience
 
 - Warn when records may be stale and show progress and persistent save errors inside the timeline entry form.

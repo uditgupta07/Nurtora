@@ -46,6 +46,72 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_handover_scope_and_racing_edits(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        child = self.demo()["children"][0]["id"]
+        other = self.ok(
+            self.c.post("/api/children", json={"name": "Sibling", "dob": "2023-01-01"})
+        )["children"][1]["id"]
+
+        def join(role, category):
+            guest = self.client()
+            self.demo(guest)
+            invite = self.ok(
+                self.c.post(
+                    "/api/invite",
+                    json={"role": role, "childId": child, "categories": [category]},
+                )
+            )
+            self.ok(guest.post("/api/join", json={"code": invite["inviteCode"]}))
+            return guest
+
+        helper = join("caregiver", "schedule")
+        viewer = join("viewer", "schedule")
+        limited = join("caregiver", "sleep")
+
+        def save(client, text, revision=None, profile=child):
+            return client.post(
+                "/api/handover",
+                json={"childId": profile, "text": text, "revision": revision},
+            )
+
+        def read(client):
+            return self.ok(client.get("/api/state"))["handovers"]
+
+        outsider = self.client()
+        self.demo(outsider)
+        self.assertEqual(save(outsider, "No grant").status_code, 404)
+        self.assertEqual(save(viewer, "Denied").status_code, 403)
+        self.assertEqual(save(limited, "Denied").status_code, 403)
+        self.assertEqual(save(helper, "Denied", profile=other).status_code, 404)
+        self.ok(save(self.c, "Sibling only", profile=other))
+        with ThreadPoolExecutor(2) as workers:
+            for rev in (None, "edit"):
+                version = read(helper)[0]["revision"] if rev else None
+                results = list(
+                    workers.map(
+                        lambda c: save(
+                            c, "Bag packed" if c is helper else "Bag ready", version
+                        ),
+                        [self.c, helper],
+                    )
+                )
+                self.assertEqual(sorted(r.status_code for r in results), [200, 409])
+        (note,) = read(viewer)
+        self.assertTrue(note["author"] and note["at"])
+        self.assertEqual(read(limited), [])
+        self.assertEqual(read(outsider), [])
+        self.assertNotIn(note["text"], limited.get("/api/export").text)
+        self.assertNotIn("Sibling only", helper.get("/api/export").text)
+        self.assertEqual(save(helper, "No version").status_code, 409)
+        with TestClient(create_app(self.path, self.admin)) as restarted:
+            restarted.cookies.update(helper.cookies)
+            self.assertEqual(read(restarted), [note])
+        self.ok(save(helper, "", note["revision"]))
+        self.assertEqual(read(viewer)[0]["text"], "")
+        self.assertEqual(save(helper, "Delayed", note["revision"]).status_code, 409)
+
     def test_record_retry_receipt(self):
         child = self.demo()["children"][0]["id"]
         body = dict(

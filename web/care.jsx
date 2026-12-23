@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
-import { pendingVisitOrReminder } from "./planning.mjs";
+import {
+  handoverItems,
+  handoverPreview,
+  pendingVisitOrReminder,
+} from "./planning.mjs";
 import { Documents, Growth, VisitSummary } from "./health";
 import {
   Plus,
@@ -1172,6 +1176,126 @@ function EditAccess({ ctx, member, onClose }) {
     </Modal>
   );
 }
+function HandoverNote({ ctx }) {
+  const saved = ctx.state.handovers.find((h) => h.childId === ctx.child.id);
+  const revision = saved?.revision ?? null;
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const changed = draft && draft.revision !== revision;
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || changed) return;
+    setBusy(true);
+    setError("");
+    const result = await ctx.mutate(
+      "handover",
+      { childId: ctx.child.id, text: draft.text, revision: draft.revision },
+      "POST",
+      undefined,
+      (e) =>
+        setError(
+          e.status === 409
+            ? ""
+            : "Save unconfirmed. Keep this draft open and try again when connected.",
+        ),
+    );
+    setBusy(false);
+    if (result) {
+      setDraft(null);
+      ctx.toast("Handover saved");
+    }
+  }
+  return (
+    <div className="stack handoverNote">
+      <h3>Handover note</h3>
+      <div aria-live="polite">
+        {saved?.text ? (
+          <p>{saved.text}</p>
+        ) : (
+          <p>No handover note for {ctx.child.name} yet.</p>
+        )}
+        {saved && (
+          <small>
+            {saved.text ? "Updated" : "Cleared"} by {saved.author} ·{" "}
+            {dateLabel(saved.at, true)} · {clock(saved.at)} IST
+          </small>
+        )}
+      </div>
+      {ctx.canWrite("task") &&
+        (!draft ? (
+          <button
+            className="btn secondary"
+            onClick={() => setDraft({ revision, text: saved?.text || "" })}
+          >
+            {saved?.text ? "Edit handover" : "Add handover"}
+          </button>
+        ) : (
+          <form className="stack noPrint" onSubmit={submit}>
+            <small>
+              Everyone with Schedule &amp; handover access for {ctx.child.name}{" "}
+              can read this note. Leave out private details.
+            </small>
+            <Field
+              area
+              rows={4}
+              autoFocus
+              label="Your handover note"
+              maxLength={1200}
+              value={draft.text}
+              disabled={busy}
+              onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+            />
+            {changed && (
+              <div role="alert" className="stack">
+                <p>
+                  The note changed while you were editing. Your draft is still
+                  here. Compare it with the latest note above before saving.
+                </p>
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={() => {
+                    setDraft({ ...draft, revision });
+                    setError("");
+                  }}
+                >
+                  I reviewed the latest note
+                </button>
+              </div>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <div className="row wrap">
+              <button
+                className="btn"
+                disabled={
+                  busy || changed || draft.text.trim() === (saved?.text || "")
+                }
+              >
+                {busy
+                  ? "Saving..."
+                  : draft.text.trim()
+                    ? "Save handover"
+                    : "Clear handover"}
+              </button>
+              <button
+                className="link"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setDraft(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ))}
+    </div>
+  );
+}
+
 export function Family(ctx) {
   const [action, set] = useState(""),
     [editingMember, editMember] = useState(null),
@@ -1186,10 +1310,11 @@ export function Family(ctx) {
       viewer,
       parent,
     } = ctx;
-  const entries = records.filter((r) => r.at.startsWith(today)),
-    tot = summary(entries),
-    tasks = entries.filter((r) => r.kind === "task" && !r.data.done).reverse();
-  const last = (kind) => entries.find((x) => x.kind === kind);
+  const tot = summary(
+    records.filter((r) => r.at.startsWith(today) && r.at <= ctx.minute),
+  );
+  const { recent, pending } = handoverItems(records, ctx.minute);
+  const [expanded, expand] = useState(false);
   return (
     <>
       <Head
@@ -1346,37 +1471,52 @@ export function Family(ctx) {
                 .filter(Boolean)
                 .join(" · ") || "No daily care categories shared"}
             </p>
-            {["feed", "sleep", "diaper", "note"].map(
-              (k) =>
-                last(k) && (
-                  <div key={k} className="row">
-                    <Badge kind={k} />
-                    <div>
-                      <b>{last(k).title}</b>
-                      <br />
-                      <small>
-                        {clock(last(k).at)} · {last(k).author}
-                      </small>
-                    </div>
-                  </div>
-                ),
+            {ctx.canRead("task") && <HandoverNote ctx={ctx} />}
+            <h3>Recent care in the last 24 hours</h3>
+            {!recent.length && (
+              <Empty>No recent care entries shared with you.</Empty>
             )}
+            {recent.map((r) => (
+              <div key={r.id} className="row">
+                <Badge kind={r.kind} />
+                <div className="grow">
+                  <b>{r.title}</b>
+                  <br />
+                  <small>
+                    {r.at.startsWith(today) ? "Today" : "Yesterday"} at{" "}
+                    {clock(r.at)} · {r.author}
+                  </small>
+                </div>
+              </div>
+            ))}
             {ctx.canRead("task") && (
               <>
-                <h3>Next on the plan</h3>
+                <h3>Pending tasks, reminders &amp; visits</h3>
                 <List
                   ctx={ctx}
-                  items={tasks}
-                  dated={false}
-                  empty="No outstanding tasks for today."
+                  items={
+                    expanded ? pending : handoverPreview(pending, ctx.minute)
+                  }
+                  empty="No upcoming plans or open reminders."
+                />
+                {pending.length > 5 && (
+                  <button
+                    className="link noPrint"
+                    aria-expanded={expanded}
+                    onClick={() => expand(!expanded)}
+                  >
+                    {expanded
+                      ? "Show fewer"
+                      : "Show all " + pending.length + " plans"}
+                  </button>
+                )}
+                <LinkRow
+                  title="Family calendar"
+                  icon={CalendarDays}
+                  onClick={() => go("Calendar")}
                 />
               </>
             )}
-            <LinkRow
-              title="Family calendar"
-              icon={CalendarDays}
-              onClick={() => go("Calendar")}
-            />
           </section>
           {parent && (
             <section className="panel stack">

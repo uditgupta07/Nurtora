@@ -877,6 +877,14 @@ button.link,
 .scrollHint {
   display: none;
 }
+.handoverNote {
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+}
+.handoverNote p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .handover > p {
   background: var(--mint);
   padding: 14px 16px;

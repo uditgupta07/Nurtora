@@ -412,7 +412,8 @@ export default function App() {
         if (
           state &&
           ((e.status === 409 &&
-            (path === "nora" ||
+            (path === "handover" ||
+              path === "nora" ||
               path === "user" ||
               path === "subscription" ||
               path.startsWith("messages/") ||
@@ -421,7 +422,8 @@ export default function App() {
               path.startsWith("children/") ||
               path.startsWith("members/"))) ||
             ([403, 404].includes(e.status) &&
-              (path === "records" ||
+              (path === "handover" ||
+                path === "records" ||
                 path.startsWith("records/") ||
                 path.startsWith("messages/") ||
                 path === "subscription" ||
@@ -440,8 +442,12 @@ export default function App() {
             }
             setState(latest);
             if (e.status === 409) onConflict?.();
-          } catch {
-            if (state) location.reload();
+          } catch (refreshError) {
+            if (refreshError.status === 401) signedOut();
+            else if (path === "handover" && e.status === 409) {
+              connectionFailed(refreshError);
+              onFailure?.(refreshError);
+            } else if (state) location.reload();
           }
         }
         toast(e.message);

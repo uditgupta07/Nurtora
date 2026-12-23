@@ -249,6 +249,15 @@ async function test() {
     await btn(b, "Home");
     await btn(b, "Feeding");
     await b.locator("dialog [name=ml]").fill("71");
+    const handover = await a.request.post(url + "/api/handover", {
+      data: {
+        childId: guest.children[0].id,
+        text: "Bag in hallway",
+        revision: null,
+      },
+    });
+    assert.equal(handover.status(), 200);
+    assert.equal((await load(b)).handovers[0].text, "Bag in hallway");
     await b.context().setOffline(true);
     await a.reload();
     await btn(a, "Family");
@@ -269,6 +278,11 @@ async function test() {
       ["Mira", "Sibling"],
     );
     assert.deepEqual(restricted.family.categories, ["sleep"]);
+    assert.deepEqual(restricted.handovers, []);
+    await btn(b, "Family");
+    await b.locator(".handover").waitFor();
+    assert.equal(await b.locator(".handoverNote").count(), 0);
+    await btn(b, "Home");
     await btn(b, "Notifications");
     await b.getByText(/shared reminders with you/).waitFor();
     assert.equal(await visibleTitle(b, "Paediatrician visit").count(), 0);

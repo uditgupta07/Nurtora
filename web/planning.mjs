@@ -8,6 +8,43 @@ export function pendingVisitOrReminder(record, today) {
   );
 }
 
+// Input is already scoped to the selected child and ordered newest first.
+export function handoverItems(records, minute) {
+  const today = minute.slice(0, 10);
+  const since = new Date(Date.parse(minute + "Z") - 86400000)
+    .toISOString()
+    .slice(0, 16);
+  const kinds = new Set([
+    "feed",
+    "sleep",
+    "diaper",
+    "note",
+    "activity",
+    "mood",
+  ]);
+  const recent = records.filter(
+    (r) => r.at <= minute && r.at > since && kinds.delete(r.kind),
+  );
+  const pending = records
+    .filter(
+      (r) =>
+        pendingVisitOrReminder(r, today) ||
+        (r.kind === "task" && !r.data.done && r.at.slice(0, 10) >= today),
+    )
+    .reverse();
+  return { recent, pending };
+}
+
+// Keep the nearest plans visible even when old reminders accumulate.
+export function handoverPreview(pending, minute) {
+  const next = pending.findIndex((r) => r.at >= minute);
+  const start = Math.max(
+    0,
+    Math.min(next < 0 ? pending.length : next - 2, pending.length - 5),
+  );
+  return pending.slice(start, start + 5);
+}
+
 export function homeReminders(records, today) {
   const pending = records.filter((r) => pendingVisitOrReminder(r, today));
   const future = pending.filter((r) => r.at.slice(0, 10) >= today).reverse();

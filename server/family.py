@@ -195,6 +195,42 @@ def current(req: Request):
         return state(db, cookie(req))
 
 
+class Handover(Input):
+    childId: str
+    revision: str | None
+    text: str = Field(max_length=1200)
+
+
+@router.post("/handover")
+def update_handover(payload: Handover, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, role = account(db, cookie(req))
+        child = payload.childId
+        child_access(db, family, child, user)
+        # The existing Schedule & handover grant allows shared task edits.
+        check(
+            record_access(
+                "task", role, False, True, member_categories(db, family, user)
+            )
+        )
+        current = db.execute(
+            "SELECT revision FROM handovers WHERE child=?", (child,)
+        ).fetchone()
+        check(
+            payload.revision == (current["revision"] if current else None),
+            "The handover changed. Compare the latest note with your draft.",
+            409,
+        )
+        db.execute(
+            """INSERT INTO handovers(child,author,body,updated,revision) VALUES(?,?,?,?,?)
+               ON CONFLICT(child) DO UPDATE SET author=excluded.author,body=excluded.body,
+               updated=excluded.updated,revision=excluded.revision""",
+            (child, user, payload.text.strip(), stamp(), uid()),
+        )
+        audit(db, user, "handover.updated")
+        return state(db, cookie(req))
+
+
 @router.get("/export")
 def export(req: Request, response: Response):
     with session(req.app.state.db) as db:

@@ -5,10 +5,48 @@ import {
   nextStep,
   planItems,
   routineWindow,
+  handoverItems,
+  handoverPreview,
   homeReminders,
   pendingVisitOrReminder,
 } from "../planning.mjs";
 import { monthsOld, summary, move, now } from "../model.mjs";
+test("handover separates recent logs from pending plans across midnight", () => {
+  const item = (kind, at, done = false) => ({ kind, at, data: { done } });
+  const feed = item("feed", "2026-03-31T23:55");
+  const visit = item("appointment", "2026-04-02T08:30");
+  const due = item("reminder", "2026-03-30T07:00");
+  const task = item("task", "2026-04-01T00:02");
+  const rows = [
+    visit,
+    item("sleep", "2026-04-01T01:00"),
+    task,
+    feed,
+    item("feed", "2026-03-31T23:40"),
+    item("appointment", "2026-03-31T17:00"),
+    item("note", "2026-03-29T11:00"),
+    due,
+    item("reminder", "2026-03-29T06:00", true),
+  ];
+  assert.deepEqual(handoverItems(rows, "2026-04-01T00:05"), {
+    recent: [feed],
+    pending: [due, task, visit],
+  });
+});
+
+test("a backlog leaves room for the next scheduled visit", () => {
+  const pending = Array.from({ length: 8 }, (_, i) => ({
+    at: "2026-04-0" + (i + 1) + "T10:00",
+  }));
+  assert.deepEqual(
+    handoverPreview(pending, "2026-04-07T09:00"),
+    pending.slice(3),
+  );
+  assert.deepEqual(
+    handoverPreview(pending, "2026-04-01T08:00"),
+    pending.slice(0, 5),
+  );
+});
 const ctx = {
   today: "2026-01-01",
   state: { user: { name: "Tara", demo: true } },
