@@ -1,8 +1,18 @@
 # Nurtora development status
 
-**Reminder reliability and multi-device synchronization.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Offline and reconnection experience.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Offline and reconnection experience
+
+Continued from local `c1d5310`. A lost response after a successful feeding save produced two entries on retry. A failed background read gave no warning, and the open form had only a temporary toast. The same browser test now confirms one entry on retry, retained inputs and persistent feedback for failed saves.
+
+- The timeline entry dialog preserves its initial time and request ID until closed. A retry with the same details returns fresh authorized state. An incompatible replay or retry after deletion returns a conflict. Existing edit revision checks remain in force. No writes are queued or replayed automatically.
+- Slow or failed refreshes warn that records may be old. Reconnecting or resuming requests fresh state. Expired sessions and changes to family access clear affected forms. The public offline page is available after successful service worker installation on the local preview. The hosted demo keeps its existing restrictions.
+- Verified the additive 014 to 015 upgrade on disposable synthetic data, including repeated startup, unchanged timeline and foreign key checks. The receipt table keeps hashes and references only. No real family data was used.
+- Passed 72 Python tests, 14 JavaScript tests, production build, lint, compilation, pip check and seven Chromium suites (offline, family, reminders, browser, conflicts, usability and health). Mobile and desktop checks included offline session expiry, caregiver scope changes, slow reads, failed startup, failed saves, offline reload and cache inspection. Python and npm audits reported zero known vulnerabilities. Local verification only.
+- Drafts exist only in the open form. Closing it, reloading or losing access discards them. Check History before re-entering a save whose result is uncertain. Other workflows such as document uploads and quick actions do not have these retry receipts.
 
 ## Reminder reliability and multi-device synchronization
 

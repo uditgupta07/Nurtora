@@ -395,8 +395,7 @@ dialog::backdrop {
 .modalHead .iconBtn {
   background: var(--bg);
 }
-.toast,
-.offline {
+.toast {
   position: fixed;
   z-index: 100;
   pointer-events: none;
@@ -414,8 +413,10 @@ dialog::backdrop {
   text-align: center;
 }
 .offline {
-  bottom: auto;
-  top: 5px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  color: white;
   background: #885223;
 }
 .menuList {

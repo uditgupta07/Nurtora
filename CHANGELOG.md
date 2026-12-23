@@ -2,6 +2,12 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Offline and reconnection experience
+
+- Warn when records may be stale and show progress and persistent save errors inside the timeline entry form.
+- Added optional request IDs and migration 015 to prevent duplicate creates when confirmation is lost.
+- Tested failed startup, offline fallback, cache contents, slow responses, reconnect and session expiry.
+
 ## Reminder reliability and multi-device synchronization
 
 - Calendar follows India midnight in Today mode. Home and Calendar now share a clock and Health uses the same pending visit rules as Notifications.

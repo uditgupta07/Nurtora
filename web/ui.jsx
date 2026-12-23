@@ -340,11 +340,22 @@ export function Entry({ ctx, entry, onClose }) {
     choices = types[kind],
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
+  const [requestId] = useState(() => crypto.randomUUID().replaceAll("-", ""));
+  const [initialTime] = useState(() => r?.at ?? at ?? now());
+  const [failure, setFailure] = useState("");
   const readOnly = !ctx.canWrite(kind, r);
   const [noteReaders, setReaders] = useState(undefined);
   const [invalidMeasurement, warn] = useState(false);
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
+    setFailure("");
+    const failed = (error) =>
+      setFailure(
+        !error.status || error.status >= 500 || error.status === 200
+          ? "We couldn't confirm the save. Keep this form open and retry with the same details when connected."
+          : error.message,
+      );
     const f = Object.fromEntries(new FormData(e.currentTarget)),
       data = { ...d };
     if (kind === "growth" && !f.kg && !f.cm && !f.headCm) {
@@ -370,14 +381,18 @@ export function Entry({ ctx, entry, onClose }) {
     const title = f.title?.trim() || label;
     setBusy(true);
     let result = r
-      ? await ctx.patch(r.id, {
-          title,
-          data,
-          at: f.at,
-          revision: r.revision,
-          noteReaders,
-        })
-      : await ctx.save(kind, title, data, f.at, noteReaders);
+      ? await ctx.patch(
+          r.id,
+          {
+            title,
+            data,
+            at: f.at,
+            revision: r.revision,
+            noteReaders,
+          },
+          failed,
+        )
+      : await ctx.save(kind, title, data, f.at, noteReaders, requestId, failed);
     setBusy(false);
     if (result) {
       ctx.toast(label + " saved");
@@ -390,7 +405,7 @@ export function Entry({ ctx, entry, onClose }) {
         <ActiveSleep ctx={ctx} onClose={onClose} />
       )}
       <form className="stack" onSubmit={submit}>
-        <fieldset disabled={readOnly} className="stack">
+        <fieldset disabled={readOnly || busy} className="stack">
           <div className="row">
             <Badge kind={kind} />
             <b>{ctx.child.name}</b>
@@ -425,7 +440,7 @@ export function Entry({ ctx, entry, onClose }) {
             label={kind === "sleep" ? "Start time" : "Date and time"}
             type="datetime-local"
             required
-            defaultValue={r?.at ?? at ?? now()}
+            defaultValue={initialTime}
           />
           {kind === "growth" && (
             <small>
@@ -568,9 +583,11 @@ export function Entry({ ctx, entry, onClose }) {
               change={setReaders}
             />
           )}
+          {failure && <p role="alert">{failure}</p>}
           {!readOnly && (
             <button disabled={busy} className="btn">
-              <Check size={18} /> Save {label.toLowerCase()}
+              <Check size={18} />{" "}
+              {busy ? "Saving..." : "Save " + label.toLowerCase()}
             </button>
           )}
         </fieldset>
@@ -578,6 +595,7 @@ export function Entry({ ctx, entry, onClose }) {
           <button
             type="button"
             className="danger link"
+            disabled={busy}
             onClick={async () => {
               if (
                 confirm("Permanently delete this entry?") &&

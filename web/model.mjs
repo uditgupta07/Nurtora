@@ -72,13 +72,17 @@ export async function api(path, body, method = body ? "POST" : "GET", signal) {
   try {
     r = await fetch("/api/" + path, {
       method,
-      signal,
+      signal: signal ?? AbortSignal.timeout?.(30000),
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       body: body ? JSON.stringify(body) : undefined,
     });
-  } catch {
-    throw new Error("Connection lost. Check the local server and try again.");
+  } catch (error) {
+    throw new Error(
+      error.name === "TimeoutError"
+        ? "Nurtora took too long to respond. Check your records before retrying."
+        : "Connection lost. Check your connection or restart the local server.",
+    );
   }
   const hosted = r.headers.get("X-Nurtora-Demo") === "1";
   if (hosted && r.status === 401) {
@@ -92,7 +96,9 @@ export async function api(path, body, method = body ? "POST" : "GET", signal) {
       new Error(
         data?.error ||
           data?.detail?.[0]?.msg ||
-          "Could not complete that request. Please retry.",
+          (r.status >= 500
+            ? "Nurtora is temporarily unavailable. Check your records before retrying."
+            : "Could not complete that request. Please retry."),
       ),
       { status: r.status },
     );

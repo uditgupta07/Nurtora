@@ -150,7 +150,8 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | 24. Toy recommendations | In progress | Age-filtered play materials. Product evaluation is open. |
 | 25. Grocery and household inventory | In progress | Food inventory and weekly list. Broaden beyond pantry ingredients. |
 | 26–28. Habit reflection, family planning and weekend recommendations | In progress | Check-ins, assigned tasks and dated activities. Add dedicated reflection and weekend suggestions. |
-| 29. Offline content | Tested | Offline reload opened the public fallback. Inspected cache contained only public illustrations and fallback HTML. |
+| 29. Offline content | Tested | [Offline browser checks](../web/tests/offline.cjs) cover retry after startup failure, stale data, failed saves, session expiry and offline reload. Only three public images and fallback HTML were cached. |
+| Timeline entry retries | Tested | [API checks](../server/test_api.py) and browser tests cover lost confirmation, one create per form, changed inputs, cross-family denial and deleted records. Drafts last only while the form stays open. |
 | 30. Searchable knowledge library | Implemented | Advice and learning search, plus private history search. |
 
 ## 20–22 · Commercial platform and administration

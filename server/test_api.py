@@ -46,6 +46,34 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_record_retry_receipt(self):
+        child = self.demo()["children"][0]["id"]
+        body = dict(
+            childId=child, kind="feed", title="Milk", data={"ml": 83}, requestId=uid()
+        )
+
+        def send(**changes):
+            return self.c.post("/api/records", json=body | changes)
+
+        def saved(response):
+            return [
+                r for r in self.ok(response)["records"] if r["data"].get("ml") == 83
+            ]
+
+        (first,) = saved(send())
+        self.assertEqual(saved(send()), [first])
+        self.assertEqual(send(data={"ml": 84}).status_code, 409)
+        outsider = self.client()
+        self.demo(outsider)
+        self.assertEqual(outsider.post("/api/records", json=body).status_code, 404)
+        self.ok(
+            self.c.delete(
+                "/api/records/" + first["id"] + "?revision=" + first["revision"]
+            )
+        )
+        self.assertEqual(send().status_code, 409)
+        self.assertEqual(len(saved(send(requestId=uid()))), 1)
+
     def test_schedule_retries_and_concurrent_completion(self):
         from concurrent.futures import ThreadPoolExecutor
 

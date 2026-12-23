@@ -337,7 +337,8 @@ export default function App() {
     [msg, setMsg] = useState(""),
     [modal, open] = useState(null),
     [active, select] = useState(null),
-    [offline, setOffline] = useState(false);
+    [offline, setOffline] = useState(false),
+    [connection, setConnection] = useState("");
   const [route, routeTo] = useState({ page: "Home", nonce: 0 }),
     [minute, setMinute] = useState(now);
   const today = minute.slice(0, 10);
@@ -381,12 +382,19 @@ export default function App() {
     window.history.replaceState(null, "", "/");
     go("Home", undefined, false);
   }
-  function mutate(path, data, method, onConflict) {
+  function connectionFailed(e) {
+    if (!e.status || e.status >= 500 || e.status === 200)
+      setConnection(
+        "Cannot reach Nurtora. Records may be out of date. Retrying automatically.",
+      );
+  }
+  function mutate(path, data, method, onConflict, onFailure) {
     const send = async () => {
       ++generation.current;
       try {
         let result = await api(path, data, method);
         if (result.user) {
+          setConnection("");
           if (state && sharingChanged(state, result)) {
             open(null);
             routeTo((r) => ({ ...r, nonce: r.nonce + 1 }));
@@ -398,6 +406,8 @@ export default function App() {
         }
         return result;
       } catch (e) {
+        connectionFailed(e);
+        onFailure?.(e);
         if (e.status === 401 && state) signedOut();
         if (
           state &&
@@ -457,9 +467,16 @@ export default function App() {
     setLoading(true);
     try {
       setState(await api("state"));
+      setConnection("");
     } catch (e) {
       if (e.status === 401) {
-        if (!localStorage.getItem("nurtora.auth")) await mutate("demo", {});
+        if (
+          !localStorage.getItem("nurtora.auth") &&
+          !(await mutate("demo", {}))
+        )
+          setError(
+            "Could not open the demo. Check your connection and try again.",
+          );
       } else setError(e.message);
     } finally {
       setLoading(false);
@@ -499,6 +516,10 @@ export default function App() {
       if (document.hidden || generation.current % 2) return;
       const read = new AbortController();
       activeRead = read;
+      const slow = setTimeout(() => {
+        if (activeRead === read && version === generation.current)
+          setConnection("Still refreshing. Records may be out of date.");
+      }, 5000);
       const timeout = setTimeout(() => read.abort(), 90000);
       const version = generation.current;
       try {
@@ -508,18 +529,17 @@ export default function App() {
           !read.signal.aborted &&
           version === generation.current
         ) {
+          setConnection("");
           if (sharingChanged(state, r)) location.reload();
           else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
         }
       } catch (e) {
-        if (
-          e.status === 401 &&
-          activeRead === read &&
-          !read.signal.aborted &&
-          version === generation.current
-        )
-          signedOut();
+        if (activeRead === read && version === generation.current) {
+          if (e.status === 401) signedOut();
+          else connectionFailed(e);
+        }
       } finally {
+        clearTimeout(slow);
         clearTimeout(timeout);
         if (activeRead === read) activeRead = null;
       }
@@ -593,25 +613,34 @@ export default function App() {
     prefs: (preferences) =>
       mutate("user", { preferences, revision: state.user.revision }, "PATCH"),
     ask: (q) => go("Ask AI", q),
-    save: (kind, title, data = {}, at, noteReaders) => {
+    save: (kind, title, data = {}, at, noteReaders, requestId, onFailure) => {
       if (!editable(kind)) {
         toast("Your family has limited access to this care category.");
         return Promise.resolve(null);
       }
-      return mutate("records", {
-        childId: child.id,
-        kind,
-        title,
-        data,
-        at,
-        noteReaders,
-      });
+      return mutate(
+        "records",
+        {
+          childId: child.id,
+          kind,
+          title,
+          data,
+          at,
+          noteReaders,
+          requestId,
+        },
+        "POST",
+        undefined,
+        onFailure,
+      );
     },
-    patch: (id, body) =>
+    patch: (id, body, onFailure) =>
       mutate(
         "records/" + id,
         { revision: state.records.find((r) => r.id === id)?.revision, ...body },
         "PATCH",
+        undefined,
+        onFailure,
       ),
     remove: (id, rev) =>
       mutate(
@@ -649,11 +678,6 @@ export default function App() {
   const Screen = pages[route.page] || Home;
   return (
     <>
-      {offline && (
-        <div role="alert" className="offline">
-          Offline · Reconnect to save changes
-        </div>
-      )}
       {loading || error ? (
         <div className="splash stack" role={error ? "alert" : "status"}>
           <Brand />
@@ -680,6 +704,13 @@ export default function App() {
         <Onboard {...ctx} />
       ) : (
         <Frame ctx={ctx}>
+          {(offline || connection) && (
+            <div role="status" className="offline">
+              {offline
+                ? "Offline. Records may be out of date. Reconnect before saving."
+                : connection}
+            </div>
+          )}
           {state.hosted && (
             <div className="sharingNotice" role="note">
               <b>Private demo</b>

@@ -61,6 +61,7 @@ class NoteSharing(Input):
 
 
 class Record(NoteSharing):
+    requestId: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     childId: str
     kind: str
     at: str | None = None
@@ -536,6 +537,26 @@ def new_record(payload: Record, req: Request):
         at = payload.at or stamp()
         data = validate_record(payload.kind, payload.title, payload.data, at)
         check_link(db, payload.kind, payload.data)
+        if payload.requestId:
+            # Recheck authorization before lookup and return only fresh state.
+            token = digest(payload.requestId)
+            fingerprint = digest(
+                json.dumps(payload.model_dump(exclude_unset=True), sort_keys=True)
+            )
+            receipt = db.execute(
+                """SELECT fingerprint, edit_version FROM record_receipts
+                   LEFT JOIN records ON records.id=record_receipts.record
+                   WHERE actor=? AND record_receipts.child=? AND token=?""",
+                (user, payload.childId, token),
+            ).fetchone()
+            if receipt:
+                check(
+                    receipt["fingerprint"] == fingerprint
+                    and receipt["edit_version"] == 0,
+                    "This entry was already saved. Check History before making changes.",
+                    409,
+                )
+                return state(db, cookie(req))
         check_schedule_duplicate(
             db, payload.childId, payload.kind, at, payload.title, payload.data
         )
@@ -553,6 +574,11 @@ def new_record(payload: Record, req: Request):
             ),
         )
         save_sharing(db, payload, role, family, payload.childId, payload.kind, record)
+        if payload.requestId:
+            db.execute(
+                "INSERT INTO record_receipts(actor,child,token,fingerprint,record) VALUES(?,?,?,?,?)",
+                (user, payload.childId, token, fingerprint, record),
+            )
         audit(db, user, "entry.added")
         return state(db, cookie(req))
 

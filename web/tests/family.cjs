@@ -247,6 +247,9 @@ async function test() {
     );
     assert.equal(await b.getByText(title, { exact: true }).count(), 0);
     await btn(b, "Home");
+    await btn(b, "Feeding");
+    await b.locator("dialog [name=ml]").fill("71");
+    await b.context().setOffline(true);
     await a.reload();
     await btn(a, "Family");
     await a.getByRole("button", { name: /Edit access for/ }).click();
@@ -255,8 +258,11 @@ async function test() {
       await a.getByRole("checkbox", { name, exact: true }).uncheck();
     await btn(a, "Save access");
     await a.getByText("Sharing permissions updated").waitFor();
-    await b.reload();
+    const reauthorized = b.waitForEvent("domcontentloaded");
+    await b.context().setOffline(false);
+    await reauthorized;
     await b.waitForSelector(".hero");
+    assert.equal(await b.locator("dialog [name=ml]").count(), 0);
     const restricted = await load(b);
     assert.deepEqual(
       restricted.children.map((c) => c.name),
