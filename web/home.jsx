@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   ArrowUp,
@@ -17,15 +17,7 @@ import { nextStep, routineWindow, homeReminders } from "./planning.mjs";
 import { ActiveSleep } from "./sleep";
 import { NoraMark } from "./mark";
 import { dayMeals, dayPlay } from "./library";
-import {
-  ageLabel,
-  kinds,
-  clock,
-  now,
-  summary,
-  duration,
-  move,
-} from "./model.mjs";
+import { ageLabel, kinds, clock, summary, duration, move } from "./model.mjs";
 
 const quick = ["feed", "sleep", "diaper", "activity", "mood", "growth", "note"];
 function Routine({ ctx, meals, activity, at }) {
@@ -185,16 +177,7 @@ export function Home(ctx) {
   const [help, setHelp] = useState(false);
   const { child, go, state, log, records, today, months, low, prefs, viewer } =
     ctx;
-  const [at, setAt] = useState(now);
-  useEffect(() => {
-    const update = () => setAt(now());
-    const clockTick = setInterval(update, 30000);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      clearInterval(clockTick);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
+  const at = ctx.minute;
   const hour = Number(at.slice(11, 13)),
     greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
   const entries = records.filter((r) => r.at.startsWith(today)),

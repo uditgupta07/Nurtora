@@ -502,6 +502,27 @@ def save_sharing(db, payload, role, family, child, kind, record):
     )
 
 
+def check_schedule_duplicate(db, child, kind, at, title, data, exclude=None):
+    # Called inside the same immediate transaction as the write. A retry can
+    # arrive even after someone completed the original reminder.
+    if kind not in {"reminder", "appointment"}:
+        return
+
+    def details(values):
+        return {k: v for k, v in values.items() if k != "done" and v != ""}
+
+    for row in db.execute(
+        "SELECT id, data FROM records WHERE child=? AND kind=? AND at=? AND title=?",
+        (child, kind, at, title.strip()),
+    ):
+        if row["id"] != exclude:
+            check(
+                details(json.loads(row["data"])) != details(data),
+                "This entry already exists. Check the family calendar.",
+                409,
+            )
+
+
 @router.post("/records")
 def new_record(payload: Record, req: Request):
     with session(req.app.state.db) as db:
@@ -515,6 +536,9 @@ def new_record(payload: Record, req: Request):
         at = payload.at or stamp()
         data = validate_record(payload.kind, payload.title, payload.data, at)
         check_link(db, payload.kind, payload.data)
+        check_schedule_duplicate(
+            db, payload.childId, payload.kind, at, payload.title, payload.data
+        )
         record = uid()
         db.execute(
             "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
@@ -579,6 +603,13 @@ def change_record(id: str, payload: RecordPatch, req: Request):
         data = validate_record(
             row["kind"], title, {k: v for k, v in merged.items() if v is not None}, at
         )
+        if (title.strip(), at) != (row["title"], row["at"]) or any(
+            key != "done" and value != previous.get(key)
+            for key, value in (payload.data or {}).items()
+        ):
+            check_schedule_duplicate(
+                db, row["child"], row["kind"], at, title, json.loads(data), id
+            )
         db.execute(
             "UPDATE records SET edit_version=edit_version+1,title=?,at=?,data=? WHERE id=?",
             (title.strip(), at, data, id),

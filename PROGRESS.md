@@ -1,8 +1,18 @@
 # Nurtora development status
 
-**Phase 1 - Nora and reminder reliability.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Reminder reliability and multi-device synchronization.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Reminder reliability and multi-device synchronization
+
+Continued locally from `25b3c2f` on `development/nora-reliability-phase1`. No schema change, external AI, external notifications, push or deployment.
+
+- Reproduced Calendar retaining yesterday across India midnight, a missed refresh on reconnect and overlapping 30-second polls invalidating slow reads. Home and Calendar use the same minute clock. Calendar follows Today until a date is explicitly selected. Health uses the shared pending filter for visits and check-ups. A visible client requests fresh state on reconnect or resume. Scheduled polls wait for an outstanding read, which times out after 90 seconds. Superseded responses cannot replace newer state.
+- Reproduced two successful simultaneous submissions. Inside the existing SQLite write transaction, equivalent reminders or appointments for the same child, kind, minute, trimmed title and details return 409 on duplicate creation or conflicting edits. Empty strings and completion state are ignored in the comparison so a late retry cannot recreate a completed reminder. Distinct entries and existing records are preserved. Existing revision checks handled simultaneous completion.
+- Verified with synthetic API races, family isolation checks and a stop and restart of the local server against the same disposable database. The session, reminder and appointment survived. This depends on retaining the database. Hosted demo storage remains temporary.
+- Passed 71 Python tests, 14 JavaScript tests, production export, lint, compilation, pip check and six browser suites (reminders, family, browser, conflicts, usability and health). The new test uses a simulated mobile clock outside India and a second desktop browser context. Verified stale responses after completion and permission withdrawal. Python and npm audits reported zero known vulnerabilities.
+- Delivery is in-app and polling based. A suspended or offline client cannot promise timely alerts. A delayed retry with changed details can create a distinct entry. No automatic vaccine dates.
 
 ## Phase 1 verification
 
@@ -126,6 +136,6 @@ The starting tree contained the app source, a compiled web export and early test
 
 For Nora, obtain independent multilingual labels on new prompts before tuning again. Live quality, link and claim verification, production monitoring and professional approval remain open. Keep external calls disabled.
 
-Test midnight rollover and simultaneous reminder completion across devices. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
+Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
 
 See [security review](docs/SECURITY.md), [deployment and costs](docs/DEPLOYMENT.md) and [AI evaluation](docs/AI-SAFETY.md).

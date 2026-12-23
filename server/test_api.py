@@ -46,6 +46,71 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_schedule_retries_and_concurrent_completion(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        child = self.demo()["children"][0]["id"]
+        other = self.client()
+        self.demo(other)
+        code = self.ok(self.c.post("/api/invite", json={"role": "caregiver"}))[
+            "inviteCode"
+        ]
+        self.ok(other.post("/api/join", json={"code": code}))
+        payload = {
+            "childId": child,
+            "title": "Bag check",
+            "kind": "reminder",
+            "at": "2030-01-01T09:00",
+        }
+
+        def race(method, path, body):
+            with ThreadPoolExecutor(2) as pool:
+                responses = list(
+                    pool.map(
+                        lambda c: getattr(c, method)(path, json=body), (self.c, other)
+                    )
+                )
+            self.assertEqual(sorted(r.status_code for r in responses), [200, 409])
+
+        race("post", "/api/records", payload)
+
+        def entries(client):
+            return [
+                r
+                for r in self.ok(client.get("/api/state"))["records"]
+                if r["title"] == payload["title"]
+            ]
+
+        (record,) = entries(self.c)
+        race(
+            "patch",
+            "/api/records/" + record["id"],
+            {"revision": record["revision"], "data": {"done": True}},
+        )
+        self.assertTrue(entries(other)[0]["data"]["done"])
+        self.assertEqual(self.c.post("/api/records", json=payload).status_code, 409)
+        visit = dict(payload, kind="appointment")
+        race("post", "/api/records", visit)
+        tomorrow = dict(visit, at="2030-01-02T09:00")
+        self.ok(self.c.post("/api/records", json=tomorrow))
+        later = next(r for r in entries(self.c) if r["at"] == tomorrow["at"])
+        conflict = self.c.patch(
+            "/api/records/" + later["id"],
+            json={"revision": later["revision"], "at": visit["at"]},
+        )
+        self.assertEqual(conflict.status_code, 409)
+        outsider = self.client()
+        other_child = self.demo(outsider)["children"][0]["id"]
+        self.assertEqual(outsider.post("/api/records", json=payload).status_code, 404)
+        self.ok(outsider.post("/api/records", json=dict(payload, childId=other_child)))
+        with TestClient(create_app(self.path, self.admin)) as restarted:
+            restarted.cookies.update(self.c.cookies)
+            saved = entries(restarted)
+            self.assertEqual(len(saved), 3)
+            self.assertTrue(
+                next(r for r in saved if r["id"] == record["id"])["data"]["done"]
+            )
+
     def test_pending_invitation_control(self):
         self.demo()
         guest = self.client()

@@ -32,7 +32,11 @@ import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
 import { Home } from "../home";
 import { Nutrition, Development, Learning, Advice, dayMeals } from "../library";
-import { resolveMeals, planItems, pendingVisitOrReminder } from "../planning.mjs";
+import {
+  resolveMeals,
+  planItems,
+  pendingVisitOrReminder,
+} from "../planning.mjs";
 import { Nora } from "../nora";
 import {
   Health,
@@ -335,7 +339,22 @@ export default function App() {
     [active, select] = useState(null),
     [offline, setOffline] = useState(false);
   const [route, routeTo] = useState({ page: "Home", nonce: 0 }),
-    [today, setToday] = useState(() => now().slice(0, 10));
+    [minute, setMinute] = useState(now);
+  const today = minute.slice(0, 10);
+  useEffect(() => {
+    let tick;
+    function updateClock() {
+      clearTimeout(tick);
+      setMinute(now());
+      tick = setTimeout(updateClock, 60000 - (Date.now() % 60000));
+    }
+    updateClock();
+    document.addEventListener("visibilitychange", updateClock);
+    return () => {
+      clearTimeout(tick);
+      document.removeEventListener("visibilitychange", updateClock);
+    };
+  }, []);
   const timer = useRef(),
     init = useRef(false),
     generation = useRef(0),
@@ -475,33 +494,47 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!state) return;
-    let latestRefresh = 0;
+    let activeRead;
     async function refresh() {
       if (document.hidden || generation.current % 2) return;
-      const request = ++latestRefresh;
+      const read = new AbortController();
+      activeRead = read;
+      const timeout = setTimeout(() => read.abort(), 90000);
       const version = generation.current;
-      setToday(now().slice(0, 10));
       try {
-        const r = await api("state");
-        if (request === latestRefresh && version === generation.current) {
+        const r = await api("state", undefined, "GET", read.signal);
+        if (
+          activeRead === read &&
+          !read.signal.aborted &&
+          version === generation.current
+        ) {
           if (sharingChanged(state, r)) location.reload();
           else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
         }
       } catch (e) {
         if (
           e.status === 401 &&
-          request === latestRefresh &&
+          activeRead === read &&
+          !read.signal.aborted &&
           version === generation.current
         )
           signedOut();
+      } finally {
+        clearTimeout(timeout);
+        if (activeRead === read) activeRead = null;
       }
     }
-    const t = setInterval(refresh, 30000);
+    // Routine polls wait for slow reads. Reconnect and resume take priority.
+    const t = setInterval(() => {
+      if (!activeRead) refresh();
+    }, 30000);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
     return () => {
-      ++latestRefresh;
+      activeRead = null;
       clearInterval(t);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
     };
   }, [state]);
   useEffect(() => {
@@ -543,6 +576,7 @@ export default function App() {
     mutate,
     logout,
     today,
+    minute,
     modal,
     open,
     close: () => open(null),

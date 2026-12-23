@@ -54,7 +54,6 @@ import {
   upcoming,
   move,
   duration,
-  now,
 } from "./model.mjs";
 
 function Pills({ items, onClick, value }) {
@@ -252,7 +251,8 @@ function exportCalendar(items) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 export function Calendar(ctx) {
-  const [day, set] = useState(ctx.today),
+  const [selected, set] = useState(null),
+    day = selected ?? ctx.today,
     [copying, copy] = useState(false);
   if (!ctx.canRead("task"))
     return (
@@ -264,7 +264,7 @@ export function Calendar(ctx) {
   const week = Array.from({ length: 7 }, (_, i) => move(day, i - 3));
   const all = ctx.records.filter((r) => upcoming.includes(r.kind)).reverse(),
     items = all.filter((r) => r.at.startsWith(day));
-  const next = all.filter((r) => !r.data.done && r.at >= now());
+  const next = all.filter((r) => !r.data.done && r.at >= ctx.minute);
   return (
     <>
       <Head
@@ -291,14 +291,17 @@ export function Calendar(ctx) {
               value={day}
               onChange={(e) => e.target.value && set(e.target.value)}
             />
-            <button className="link" onClick={() => set(ctx.today)}>
+            <button className="link" onClick={() => set(null)}>
               Today
             </button>
             {!ctx.viewer && items.some((r) => r.kind === "task") && (
               <button
                 className="link copyRoutine"
                 aria-label="Copy routine to another day"
-                onClick={() => copy(true)}
+                onClick={() => {
+                  set(day);
+                  copy(true);
+                }}
               >
                 <Copy size={15} />
                 Copy routine<span> to another day</span>
@@ -681,10 +684,9 @@ export function Health(ctx) {
     checkups = ctx.records
       .filter(
         (r) =>
-          (r.kind === "appointment" && r.at.slice(0, 10) >= ctx.today) ||
-          (r.kind === "reminder" &&
-            r.data.careType === "checkup" &&
-            !r.data.done),
+          pendingVisitOrReminder(r, ctx.today) &&
+          (r.kind === "appointment" ||
+            (r.kind === "reminder" && r.data.careType === "checkup")),
       )
       .sort((a, b) => a.at.localeCompare(b.at));
   useEffect(() => {

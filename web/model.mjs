@@ -67,11 +67,12 @@ export function summary(entries) {
     food: new Set(by("food").map((r) => r.title)).size,
   };
 }
-export async function api(path, body, method = body ? "POST" : "GET") {
+export async function api(path, body, method = body ? "POST" : "GET", signal) {
   let r;
   try {
     r = await fetch("/api/" + path, {
       method,
+      signal,
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       body: body ? JSON.stringify(body) : undefined,

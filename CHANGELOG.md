@@ -2,6 +2,12 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Reminder reliability and multi-device synchronization
+
+- Calendar follows India midnight in Today mode. Home and Calendar now share a clock and Health uses the same pending visit rules as Notifications.
+- Refresh on reconnect, wait for slow scheduled reads and discard superseded responses.
+- Reject duplicate reminder and appointment submissions while preserving distinct records. Added concurrent completion, isolation, persistence and browser regression coverage.
+
 ## Phase 1 reliability
 
 - Improved local Nora routing for Hindi and Hinglish toy and feeding terms, sleep and story overlaps, follow-ups, unsupported questions and safety rule overrides. Added 54 offline cases.
