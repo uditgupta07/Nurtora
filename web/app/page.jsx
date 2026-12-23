@@ -32,7 +32,7 @@ import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
 import { Home } from "../home";
 import { Nutrition, Development, Learning, Advice, dayMeals } from "../library";
-import { resolveMeals, planItems } from "../planning.mjs";
+import { resolveMeals, planItems, pendingVisitOrReminder } from "../planning.mjs";
 import { Nora } from "../nora";
 import {
   Health,
@@ -126,12 +126,7 @@ function Frame({ ctx, children }) {
       document.title = "Nurtora • Growing together";
     };
   }, [ctx.page, ctx.nonce, child.id]);
-  const unread = records.some(
-    (r) =>
-      ["reminder", "appointment", "booking"].includes(r.kind) &&
-      !r.data.done &&
-      r.at.slice(0, 10) >= today,
-  );
+  const unread = records.some((r) => pendingVisitOrReminder(r, today));
   return (
     <div className="shell">
       <a
@@ -212,7 +207,7 @@ function Frame({ ctx, children }) {
             <button
               aria-label="Notifications"
               aria-description={
-                unread ? "Upcoming reminders or visits" : undefined
+                unread ? "Pending reminders or visits" : undefined
               }
               className="iconBtn bell"
               onClick={() => go("Notifications")}

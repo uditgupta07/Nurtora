@@ -2,6 +2,19 @@
 
 Nora is a local demonstration for adult caregivers. **No qualified clinician has approved this implementation or its translations.** Do not rely on it for diagnosis, dosing, triage or emergencies. For immediate danger call local emergency services. India lists **112** for integrated emergency assistance. [Ministry of Home Affairs emergency response system](https://www.mha.gov.in/index.php/nirbhayaerss-section)
 
+## Offline multilingual evaluation
+
+Run `python -m server.test_nora_eval` from the repository root. The first report covers 30 development prompts and the second covers 24 held-out prompts, equally divided among English, Hindi and Hinglish. Each synthetic case specifies age, a prompt, an expected route and optionally a previous turn. Labels were assigned before observing answers, using the existing age and safety policy. The same author designed both sets and implemented the changes. Independent language and clinical review remain open.
+
+A pass requires the expected topic for the age, risk class, expected source IDs with registry URLs and local execution. Cases include mixed intents, follow-ups, unrelated requests, rule overrides and urgent and restricted questions. Citation checks cover attribution only. They cannot establish claim support or live link availability.
+
+| Split | Baseline topic | Baseline risk | Baseline citations | Baseline local | All checks before | All checks after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Development | 19 | 28 | 19 | 30 | 19/30 | 30/30 |
+| Held out | 15 | 22 | 15 | 24 | 15/24 | 24/24 |
+
+The initial baseline scored 19 and 14 complete passes. A detailed sleep follow-up can also cite the registered hours source. After correcting that scoring rule, the table uses the same scorer for a replay of `a11e30a` and the candidate. Only development errors guided changes. The held-out score was visible in aggregate. These small sets share phrasing and topics. Treat both as regression fixtures now and freeze a fresh independently labelled set before further tuning.
+
 ## Demonstration
 
 Choose **Ask AI** with the synthetic family. Try the following prompts.

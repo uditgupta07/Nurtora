@@ -5,6 +5,8 @@ import {
   nextStep,
   planItems,
   routineWindow,
+  homeReminders,
+  pendingVisitOrReminder,
 } from "../planning.mjs";
 import { monthsOld, summary, move, now } from "../model.mjs";
 const ctx = {
@@ -25,6 +27,30 @@ const ctx = {
     },
   ],
 };
+
+test("overdue reminders stay visible without crowding out upcoming visits", () => {
+  const day = "2026-05-06";
+  const item = (kind, at, done = false) => ({ kind, at, data: { done } });
+  const upcoming = item("appointment", "2026-05-07");
+  const today = item("reminder", day);
+  const overdue = item("reminder", "2026-05-05");
+  const records = [
+    upcoming,
+    today,
+    item("appointment", "2026-05-05"),
+    overdue,
+    item("reminder", "2026-05-04"),
+    item("reminder", "2026-05-03", true),
+  ];
+  assert.deepEqual(homeReminders(records, day), [overdue, today, upcoming]);
+  assert.equal(pendingVisitOrReminder(overdue, day), true);
+  assert.equal(pendingVisitOrReminder(item("reminder", day, true), day), false);
+  assert.equal(
+    pendingVisitOrReminder(item("appointment", "2026-05-05"), day),
+    false,
+  );
+  assert.equal(pendingVisitOrReminder(item("task", day), day), false);
+});
 test("Meal substitutions and restrictions apply even to original demo records", () => {
   const newItems = resolveMeals(ctx, () => [
     { slot: "Lunch", title: "Example" },

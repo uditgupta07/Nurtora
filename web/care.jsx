@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { pendingVisitOrReminder } from "./planning.mjs";
 import { Documents, Growth, VisitSummary } from "./health";
 import {
   Plus,
@@ -406,12 +407,7 @@ export function Calendar(ctx) {
 }
 export function Notifications(ctx) {
   const reminders = ctx.records
-    .filter(
-      (r) =>
-        ["reminder", "appointment", "booking"].includes(r.kind) &&
-        !r.data.done &&
-        (r.kind === "reminder" || r.at.slice(0, 10) >= ctx.today),
-    )
+    .filter((r) => pendingVisitOrReminder(r, ctx.today))
     .reverse();
   return (
     <>

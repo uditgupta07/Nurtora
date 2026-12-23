@@ -1,14 +1,20 @@
 # Nurtora development status
 
-**Nora - Local knowledge and retrieval foundation.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Phase 1 - Nora and reminder reliability.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Phase 1 verification
+
+- Started from private main `a11e30a`. [Offline evaluation](docs/AI-SAFETY.md) improved from 19/30 to 30/30 development passes and 15/24 to 24/24 held-out passes. Narrower follow-ups avoid carrying old answers into unrelated questions. Improved toy, food, sleep and rule override detection. External AI stayed disabled.
+- Reproduced an unfinished overdue reminder missing from Home in a second session. Home and the bell now share the Notifications filter. The synthetic family test verifies one copy after reload, completion after reload, restricted access and sibling switching. Delivery remains in-app only.
+- Local checks passed for 70 Python tests, 14 JavaScript tests, the production export and five synthetic browser suites covering family, general workflows, conflicts, usability and health. Kept changes on local `development/nora-reliability-phase1` because Render can deploy main after checks pass. No push, deployment or CI run for this milestone.
 
 ## Pillow dependency remediation
 
 - Private main now includes all three previously pending commits, ending at `67d288b`. [Actions run 51143041349](https://github.com/uditgupta07/Nurtora/actions/runs/51143041349) passed the Docker and application job and failed the Python dependency audit on [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). Pillow 13.0.0 was the latest available release with no published patch.
 - Replaced Pillow in the health-scan subprocess and test fixtures with pinned OpenCV headless and NumPy. Existing PDFium renders and creates image-only PDFs. JPEG/PNG conversion retains the size, transparency, orientation, metadata and animation controls. Existing document bytes, access rules and Nora provider configuration are unchanged. The normal security audit remains active. Native image parsing still requires the existing process limits and synthetic-data boundary.
-- Local verification passed: direct dependency audit (zero known vulnerabilities), pip check, Python regression suite and added JPEG/PNG orientation test, optional Gemini SDK contract tests, lint, 13 Node tests, production build and health browser checks. This remediation is subject to the next GitHub Actions run and has not been independently verified on the live hosted service.
+- Local verification passed: direct dependency audit (zero known vulnerabilities), pip check, Python regression suite and added JPEG/PNG orientation test, optional Gemini SDK contract tests, lint, 13 Node tests, production build and health browser checks. [GitHub Actions passed on main](https://github.com/uditgupta07/Nurtora/actions/runs/51145899710). Live hosted behavior was not verified.
 
 ## Nora knowledge and retrieval
 
@@ -118,8 +124,8 @@ The starting tree contained the app source, a compiled web export and early test
 
 ## Next development step
 
-For Nora, benchmark age-appropriate retrieval and safe abstention on independently labelled multilingual examples. Live quality, link and claim verification, production monitoring and professional approval remain open. Keep external calls disabled.
+For Nora, obtain independent multilingual labels on new prompts before tuning again. Live quality, link and claim verification, production monitoring and professional approval remain open. Keep external calls disabled.
 
-After private synchronization, trace in-app reminder delivery across reloads, child switches, access changes and completion. Reproduce missed or duplicate alerts with synthetic tests before changing delivery logic. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
+Test midnight rollover and simultaneous reminder completion across devices. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
 
 See [security review](docs/SECURITY.md), [deployment and costs](docs/DEPLOYMENT.md) and [AI evaluation](docs/AI-SAFETY.md).

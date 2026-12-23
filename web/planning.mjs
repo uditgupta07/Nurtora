@@ -1,3 +1,21 @@
+// Records arrive newest first, already filtered for the active child and role.
+export function pendingVisitOrReminder(record, today) {
+  if (record.data.done) return false;
+  return (
+    record.kind === "reminder" ||
+    (["appointment", "booking"].includes(record.kind) &&
+      record.at.slice(0, 10) >= today)
+  );
+}
+
+export function homeReminders(records, today) {
+  const pending = records.filter((r) => pendingVisitOrReminder(r, today));
+  const future = pending.filter((r) => r.at.slice(0, 10) >= today).reverse();
+  const overdue = pending.filter((r) => r.at.slice(0, 10) < today);
+  const slots = Math.max(1, 3 - future.length);
+  return [...overdue.slice(0, slots), ...future].slice(0, 3);
+}
+
 // Meal choices remain references. Allergy or preference edits must take effect on
 // every calendar, handover and dashboard without rewriting the family's history.
 export function resolveMeals(ctx, dayMeals) {

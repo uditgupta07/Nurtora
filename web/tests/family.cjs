@@ -93,6 +93,36 @@ async function test() {
     await btn(b, /^Switch child or account · Mira /);
     assert.equal(await b.locator("dialog").getByText("Sibling").count(), 0);
     await btn(b, "Close");
+    const overdue = "Pack the spare bag";
+    const posted = await a.request.post(url + "/api/records", {
+      data: {
+        childId: guest.children[0].id,
+        kind: "reminder",
+        title: overdue,
+        at: "2024-01-01T09:00",
+      },
+    });
+    assert.equal(posted.status(), 200);
+    await b.reload();
+    await b.locator(".hero").waitFor();
+    const visibleTitle = (p, text) => p.getByText(text, { exact: true });
+    assert.equal(
+      await visibleTitle(b, overdue).count(),
+      1,
+      "Home must show pending overdue reminders",
+    );
+    await btn(b, "Notifications");
+    await visibleTitle(b, overdue).waitFor();
+    await b.reload();
+    await visibleTitle(b, overdue).waitFor();
+    assert.equal(await visibleTitle(b, overdue).count(), 1);
+    assert.equal(await visibleTitle(b, "Paediatrician visit").count(), 1);
+    await btn(b, "Complete " + overdue);
+    await visibleTitle(b, overdue).waitFor({ state: "hidden" });
+    await b.reload();
+    await visibleTitle(b, "Paediatrician visit").waitFor();
+    assert.equal(await visibleTitle(b, overdue).count(), 0);
+    await btn(b, "Home");
     await btn(b, "Health");
     await b.locator(".emergencyInfo").waitFor();
     assert.equal(await b.locator(".documents,.growthPanel").count(), 0);
@@ -233,6 +263,18 @@ async function test() {
       ["Mira", "Sibling"],
     );
     assert.deepEqual(restricted.family.categories, ["sleep"]);
+    await btn(b, "Notifications");
+    await b.getByText(/shared reminders with you/).waitFor();
+    assert.equal(await visibleTitle(b, "Paediatrician visit").count(), 0);
+    await btn(b, "Home");
+    await btn(b, /^Switch child or account .*Mira /);
+    await b.locator("dialog").getByText("Sibling", { exact: true }).click();
+    await btn(b, "Notifications");
+    await b.getByText(/shared reminders with you/).waitFor();
+    assert.equal(await visibleTitle(b, overdue).count(), 0);
+    await btn(b, "Home");
+    await btn(b, /^Switch child or account .*Sibling /);
+    await b.locator("dialog").getByText("Mira", { exact: true }).click();
     assert.ok(restricted.records.every((r) => r.kind === "sleep"));
     assert.equal(
       await b

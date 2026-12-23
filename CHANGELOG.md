@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Phase 1 reliability
+
+- Improved local Nora routing for Hindi and Hinglish toy and feeding terms, sleep and story overlaps, follow-ups, unsupported questions and safety rule overrides. Added 54 offline cases.
+- Kept unfinished overdue reminders visible on Home and the bell, consistent with Notifications. Home reserves room for upcoming events.
+
 ## Unreleased
 
 - Removed Pillow from the document converter and test fixtures in response to CVE-2026-137940. Reused PDFium with OpenCV headless for flattened copies.

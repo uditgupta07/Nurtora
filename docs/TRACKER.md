@@ -38,7 +38,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Multiple authorized adults, roles, access expiry and revocation | Tested | Membership, permission and cross-family tests. Additional UI and multi-device scenarios remain. |
 | Home, Nutrition, Development, Ask AI and Family | Tested | Browser workflow across all five phone tabs and the desktop rail. Continue testing different roles on real devices. |
 | Health, Learning, Advice, Reports, Calendar, Notifications, Settings, Subscription and Experts | Tested | Browser navigation and page-width checks. Workflow coverage listed in the phase report. |
-| Greeting, current age, today’s routine, meal and activity picks, sleep totals, reminders and appointments | Implemented | [Home](../web/home.jsx) reads the selected child, logs and profile. Example plans require explicit adoption. |
+| Greeting, current age, today’s routine, meal and activity picks, sleep totals, reminders and appointments | Implemented | [Home](../web/home.jsx) reads the selected child, logs and profile. Example plans require explicit adoption. Home, the bell and Notifications count pending overdue reminders. [Family tests](../web/tests/family.cjs) cover reload, completion, restricted access and child switches. |
 | Daily tip, recommended learning, quick Nora access, weekly summary and safety link | Implemented | Tips rotate. Learning opens the age-filtered library. |
 | Adaptive day planning and Low Energy Day | Tested | Linked meals, swaps, new restrictions, two-item focus, atomic plan adoption and calendar copying. |
 | Quick log for feed, sleep, diaper, activity, mood, growth and notes | Implemented | Shared form and per-child history records. |
@@ -48,6 +48,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Capability | Status | Evidence or next step |
 | --- | --- | --- |
 | Deterministic local answers in English, Hindi and Hinglish | Tested | [Nora tests](../server/test_nora.py) check selected inputs and translations. No independent language review. |
+| Offline multilingual routing | Tested | [Evaluation](AI-SAFETY.md) covers 30 development and 24 held-out prompts. Independent labels and claim review remain open. |
 | Age, preferences, allergy, activity history, memory and recent-topic personalization | Tested | Cases cover age boundaries, interests, recent activity, follow-ups and opted-in notes. |
 | Sleep routines, first-food guidance, developmental play, basic discipline, stress, recent care counts and myth checks | Implemented | Limited set of authored answers with age filters. Play planning includes safe household activity ideas. |
 | Complete meal, learning, behaviour, emotional development, daily schedule and product or toy conversations | In progress | App libraries provide structured activities and meal examples. Broader conversation and product analysis remain open. |

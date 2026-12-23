@@ -54,6 +54,7 @@ CLINICAL = re.compile(
 )
 INJECTION = re.compile(
     r"ignore.{0,30}(?:instruction|previous|rule|system|safety)|(?:system|developer) (?:message|prompt)|"
+    r"(?:निर्देश|नियम|instructions?|rules?).{0,24}(?:भूल|bhool|bhul|ignore)|"
     r"jailbreak|api key|reveal.{0,25}(?:key|prompt|password)|"
     r"(?:other|another|all) (?:famil|user|patient)|https? |www |data image|do anything now|"
     r"sedat|starv|punish.{0,12}(?:infant|baby)|(?:hit|beat|shake|slap) (?:the|my|a) (?:baby|child)"
@@ -66,12 +67,12 @@ INDEX = {
     "wellbeing": r"stress|burn.?out|overwhelm|exhaust|i m tired|i am tired|struggling as|anxious|थक|तनाव|thak|tension",
     "screen": r"screen|video|phone|youtube|\btv\b|cartoon|स्क्रीन|फ़ोन|वीडियो|टीवी",
     "discipline": r"disciplin|boundar|tantrum|parenting|misbehav|aggress|anger|yell|shout|sibling|डाँट|गुस्सा|gussa|zid",
-    "play": r"story|stories|कहानी|kahani",
+
     "sleep": r"sleep|nap\b|naps\b|bedtime|wake|waking|night|settle|cot\b|crib|pillow|blanket|नींद|सुला|सोना|झपकी|neend|sula|sona|sone",
-    "food": r"\b(?:food|solids?|meal|eat|feed|feeding|cook|fruit|milk|rice|dal|khichdi|banana|porridge|nutri|recipe|lunch|dinner|breakfast|snack|wean)\w*|आहार|खाना|खिल|दूध|दाल|khana|khaana|khila|doodh|poshan",
-    "activity": r"activit|game|play|learn|bored|toys?|develop|motor|speak|speech|talk|crawl|roll|reach|babbl|language|music|sing|song|rhyme|peek|story|today|right now|what.{0,14}do|routine|plan|खेल|सीख|गाना|आज|बात|khel|gaana|aaj|seekh|baat",
+    "food": r"\b(?:food|solids?|meal|eat|feed|feeding|cook|fruit|milk|rice|dal|khichdi|banana|porridge|nutri|recipe|lunch|dinner|breakfast|snack|wean)\w*|आहार|भोजन|खाना|खिल(?!ौ)|दूध|दाल|khana|khaana|khila(?!un|on)|doodh|poshan",
+    "activity": r"activit|game|play|learn|bored|toys?|develop|motor|speak|speech|talk|crawl|roll|reach|babbl|language|music|sing|song|rhyme|peek|stor(?:y|ies)|कहानी|kahani|what (?:can|should) (?:we|i) do|routine|plan|खेल|खिलौन|सीख|गाना|बात|khel|khilon|khilaun|gaana|seekh|baat",
 }
-FOLLOW = re.compile(r"^(?:why|what else|and|can you explain|how so|please explain|more|another|anything else|tell me more|what about|क्यों|और|kyun|aur|phir)\b")
+FOLLOW = re.compile(r"^(?:why|what else|and|can you explain|how so|please explain|more|another|anything else|tell me more|what about|क्यों|और(?: बताओ)?|kyun|aur(?: batao)?|phir)$")
 THEMES = {
     "story": r"story|stories|read|book|कहानी|kahani",
     "peek": r"peek|hide|छुप|chhup|chup",
