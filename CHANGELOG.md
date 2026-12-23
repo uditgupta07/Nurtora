@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Quick-action retry reliability
+
+- Reuse the original request ID when a caregiver retries an unconfirmed quick action, including after reloading the same tab. Allow an explicit separate save and keep independent sessions distinct.
+- Added regression coverage for interrupted saves, concurrent requests, reload, reconnection and revoked caregiver access.
+
 ## Growth and health records
 
 - Fixed same-minute growth ordering and rejected dates before birth on create and edit.

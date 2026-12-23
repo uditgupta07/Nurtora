@@ -27,6 +27,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { api, ageLabel, monthsOld, now, dateLabel } from "../model.mjs";
+import { quickSaver } from "../quick-save.mjs";
 import { healthKinds } from "../measurements.mjs";
 import { canSee, canEdit, sharingLabel } from "../permissions.mjs";
 import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
@@ -332,6 +333,8 @@ function sharingChanged(previous, next) {
 }
 
 export default function App() {
+  const [saveQuick] = useState(() => quickSaver());
+  const [retry, setRetry] = useState(null);
   const [state, setState] = useState(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -603,6 +606,24 @@ export default function App() {
     role = state?.family.role,
     allowed = (kind) => canSee(state?.family, kind),
     editable = (kind, item) => canEdit(state?.family, kind, item);
+  const scope = JSON.stringify([
+    state?.user.id,
+    state?.family.id,
+    child?.id,
+    state?.family.role,
+    state?.family.categories,
+    route.nonce,
+  ]);
+  useEffect(() => {
+    if (retry && retry.scope !== scope) {
+      retry.resolve(null);
+      setRetry(null);
+    }
+  }, [scope, retry]);
+  function decide(choice) {
+    retry.resolve(choice);
+    setRetry(null);
+  }
   const ctx = {
     state,
     ...route,
@@ -633,20 +654,22 @@ export default function App() {
         toast("Your family has limited access to this care category.");
         return Promise.resolve(null);
       }
-      return mutate(
-        "records",
-        {
-          childId: child.id,
-          kind,
-          title,
-          data,
-          at,
-          noteReaders,
-          requestId,
-        },
-        "POST",
-        undefined,
-        onFailure,
+      const payload = { childId: child.id, kind, title, data, at, noteReaders };
+      const write = (id, failed) =>
+        mutate(
+          "records",
+          { ...payload, requestId: id },
+          "POST",
+          undefined,
+          failed,
+        );
+      if (requestId) return write(requestId, onFailure);
+      return saveQuick(
+        state.user.id,
+        state.family.id,
+        payload,
+        () => new Promise((resolve) => setRetry({ scope, resolve })),
+        write,
       );
     },
     patch: (id, body, onFailure) =>
@@ -748,6 +771,32 @@ export default function App() {
           )}
           <Screen {...ctx} />
         </Frame>
+      )}
+      {retry && retry.scope === scope && (
+        <Modal
+          title="Did you mean to save this again?"
+          onClose={() => decide(null)}
+        >
+          <div className="stack">
+            <p>
+              We couldn't confirm an earlier save with the same details for{" "}
+              {child.name}. Retrying will keep just one entry. Choose a separate
+              entry only if this happened again.
+            </p>
+            <button className="btn" onClick={() => decide("retry")}>
+              Retry previous save
+            </button>
+            <button
+              className="btn secondary"
+              onClick={() => decide("separate")}
+            >
+              Save a separate entry
+            </button>
+            <button className="link" onClick={() => decide(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
       )}
       {msg && <Notice msg={msg} />}
     </>

@@ -166,6 +166,27 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual(read(viewer)[0]["text"], "")
         self.assertEqual(save(helper, "Delayed", note["revision"]).status_code, 409)
 
+    def test_simultaneous_quick_action_replays(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        child = self.demo()["children"][0]["id"]
+        other = self.client()
+        other.cookies.update(self.c.cookies)
+        payload = dict(
+            childId=child, title="Shared action", kind="food", requestId=uid()
+        )
+
+        def post(client):
+            records = self.ok(client.post("/api/records", json=payload))["records"]
+            return [r["id"] for r in records if r["title"] == payload["title"]]
+
+        with ThreadPoolExecutor(2) as workers:
+            first, second = workers.map(post, [self.c, other])
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first, second)
+        payload["requestId"] = uid()
+        self.assertEqual(len(post(other)), 2)
+
     def test_record_retry_receipt(self):
         child = self.demo()["children"][0]["id"]
         body = dict(
@@ -482,12 +503,10 @@ class TestWorkspace(unittest.TestCase):
                 json={"childId": child, "kind": "note", "title": "Blocked"},
             ).status_code,
         )
-        visible = self.ok(
-            member.post(
-                "/api/records",
-                json={"childId": child, "kind": "feed", "title": "Sample feeding"},
-            )
+        feeding = dict(
+            childId=child, kind="feed", title="Sample feeding", requestId=uid()
         )
+        visible = self.ok(member.post("/api/records", json=feeding))
         saved = next(r for r in visible["records"] if r["title"] == "Sample feeding")
         self.ok(
             member.post(
@@ -522,6 +541,7 @@ class TestWorkspace(unittest.TestCase):
         )
         fresh = self.ok(member.get("/api/state"))
         self.assertEqual(["sleep"], fresh["family"]["categories"])
+        self.assertEqual(403, member.post("/api/records", json=feeding).status_code)
         self.assertEqual(timer["id"], fresh["timers"][0]["id"])
         self.assertEqual(404, member.delete("/api/records/" + saved["id"]).status_code)
         self.ok(

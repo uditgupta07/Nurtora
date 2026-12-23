@@ -152,6 +152,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | 25. Grocery and household inventory | In progress | Food inventory and weekly list. Broaden beyond pantry ingredients. |
 | 26–28. Habit reflection, family planning and weekend recommendations | In progress | Check-ins, assigned tasks and dated activities. Add dedicated reflection and weekend suggestions. |
 | 29. Offline content | Tested | [Offline browser checks](../web/tests/offline.cjs) cover retry after startup failure, stale data, failed saves, session expiry and offline reload. Only three public images and fallback HTML were cached. |
+| Quick-action retries | Tested | [First tastes browser test](../web/tests/quick.cjs), [shared save tests](../web/tests/quick.test.mjs) and API tests cover lost and delayed responses, same-tab reload, cancellation, rate-limited retries, scope and independent submissions. Exact matching creates only. No offline queue or stored drafts. |
 | Timeline entry retries | Tested | [API checks](../server/test_api.py) and browser tests cover lost confirmation, one create per form, changed inputs, cross-family denial and deleted records. Drafts last only while the form stays open. |
 | 30. Searchable knowledge library | Implemented | Advice and learning search, plus private history search. |
 

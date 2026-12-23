@@ -1,8 +1,19 @@
 # Nurtora development status
 
-**Growth and health records.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Quick-action retry reliability.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies sixteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Quick-action retry reliability
+
+Continued locally from `090093f`. The First tastes browser regression reproduced two rows when the server committed an entry, the response was lost and the same action was submitted after reload. Retrying now leaves one row. A separate save with identical details creates another row.
+
+- Quick actions using the shared timeline create path now reuse migration 015 receipts. This covers library actions such as recipe feeds, first tastes, play and lesson completion and simulated booking creation. Existing entry dialogs retain their own request IDs. Authorization is checked on every write.
+- Concurrent matching clicks share one request. If a previous save is uncertain, choose **Retry previous save**, **Save a separate entry** or **Cancel**. Retrying after a rejected retry keeps the original ID. Reconnection never submits automatically.
+- The pending marker is a digest scoped to the actor, family, child and exact payload plus a random request ID in tab session storage. No raw record, draft or response is stored. With storage blocked, protection lasts in memory only. New independent sessions and changed inputs count as new actions. Check History before repeating an uncertain save outside its original tab.
+- No database migration, dependency change, external AI, notification provider, push or deployment.
+
+Verification passed for 75 Python tests, 19 JavaScript tests, production export, compilation, lint, pip check and ten Chromium suites (quick, offline, visits, handover, family, reminders, browser, conflicts, usability and health). Synthetic tests covered a lost acknowledgement, reload, failed offline request, reconnect, delayed response, simultaneous receipt replay, separate sessions, revoked access and intentional repeats. Python and npm audits reported zero known vulnerabilities. Browser loss injection targeted First tastes. Other quick creates share the same implementation.
 
 ## Growth and health records
 
@@ -32,7 +43,7 @@ Continued from local `c1d5310`. A lost response after a successful feeding save 
 - Slow or failed refreshes warn that records may be old. Reconnecting or resuming requests fresh state. Expired sessions and changes to family access clear affected forms. The public offline page is available after successful service worker installation on the local preview. The hosted demo keeps its existing restrictions.
 - Verified the additive 014 to 015 upgrade on disposable synthetic data, including repeated startup, unchanged timeline and foreign key checks. The receipt table keeps hashes and references only. No real family data was used.
 - Passed 72 Python tests, 14 JavaScript tests, production build, lint, compilation, pip check and seven Chromium suites (offline, family, reminders, browser, conflicts, usability and health). Mobile and desktop checks included offline session expiry, caregiver scope changes, slow reads, failed startup, failed saves, offline reload and cache inspection. Python and npm audits reported zero known vulnerabilities. Local verification only.
-- Drafts exist only in the open form. Closing it, reloading or losing access discards them. Check History before re-entering a save whose result is uncertain. Other workflows such as document uploads and quick actions do not have these retry receipts.
+- Drafts exist only in the open form. Closing it, reloading or losing access discards them. Check History before re-entering a save whose result is uncertain. Document uploads remain outside timeline receipt handling. The later quick-action milestone extends protection to shared timeline creates.
 
 ## Reminder reliability and multi-device synchronization
 
