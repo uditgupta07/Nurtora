@@ -1,3 +1,19 @@
+export const healthKinds = ["observation", "growth", "appointment", "vaccine"];
+
+export function matchesHealth(record, query) {
+  return [
+    record.title,
+    record.at,
+    record.data.since,
+    record.data.questions,
+    record.data.note,
+  ].some((value) =>
+    String(value ?? "")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+}
+
 export const measures = {
   kg: { label: "Weight", unit: "kg" },
   cm: { label: "Length / height", unit: "cm" },
@@ -7,19 +23,23 @@ export const measures = {
 // Events share one time zone. Preserve the distance between visits, including
 // irregular gaps and multiple checks on one day. Missing values stay missing.
 export function historyFor(records, key) {
-  return records
-    .filter(
-      (r) =>
-        r.kind === "growth" &&
-        Number.isFinite(Number(r.data[key])) &&
-        Number(r.data[key]) > 0,
-    )
-    .map((r) => ({
-      record: r,
-      value: Number(r.data[key]),
-      time: Date.parse(r.at + "+05:30"),
-    }))
-    .sort((a, b) => a.time - b.time);
+  return (
+    records
+      .filter(
+        (r) =>
+          r.kind === "growth" &&
+          Number.isFinite(Number(r.data[key])) &&
+          Number(r.data[key]) > 0,
+      )
+      .map((r) => ({
+        record: r,
+        value: Number(r.data[key]),
+        time: Date.parse(r.at + "+05:30"),
+      }))
+      // State orders equal timestamps newest first. Keep that reading last on the chart.
+      .reverse()
+      .sort((a, b) => a.time - b.time)
+  );
 }
 
 export function plot(history, key) {

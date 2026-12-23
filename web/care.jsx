@@ -4,6 +4,7 @@ import {
   handoverPreview,
   pendingVisitOrReminder,
 } from "./planning.mjs";
+import { healthKinds, matchesHealth } from "./measurements.mjs";
 import { Documents, Growth, VisitSummary } from "./health";
 import {
   Plus,
@@ -680,9 +681,13 @@ export function Reports(ctx) {
 import { ActiveSleep } from "./sleep";
 export function Health(ctx) {
   const [all, setAll] = useState(false);
+  const [query, search] = useState("");
+  const [category, filter] = useState("");
+  const [reviewed, review] = useState(null);
   const p = ctx.child.profile,
-    logs = ctx.records.filter((r) =>
-      ["observation", "growth", "appointment", "vaccine"].includes(r.kind),
+    logs = ctx.records.filter((r) => healthKinds.includes(r.kind)),
+    results = logs.filter(
+      (r) => (!category || category === r.kind) && matchesHealth(r, query),
     ),
     observations = logs.filter((r) => r.kind === "observation"),
     checkups = ctx.records
@@ -693,6 +698,24 @@ export function Health(ctx) {
             (r.kind === "reminder" && r.data.careType === "checkup")),
       )
       .sort((a, b) => a.at.localeCompare(b.at));
+  const matchesProfile =
+    ctx.parent &&
+    !category &&
+    query.trim() &&
+    p.medical?.toLowerCase().includes(query.trim().toLowerCase());
+  const version = JSON.stringify([
+    ctx.child.id,
+    ctx.child.revision,
+    ctx.child.dob,
+    ctx.child.name,
+    p.medical,
+    p.emergency,
+    p.allergies,
+    p.restrictions,
+    logs.map((r) => r.revision),
+  ]);
+  const preview = reviewed !== null;
+  const outdated = preview && reviewed !== version;
   useEffect(() => {
     if (ctx.parent && ["documents", "growth"].includes(ctx.focus)) {
       const target = document.querySelector(
@@ -711,9 +734,28 @@ export function Health(ctx) {
         title="Health journal"
         sub={ctx.child.name + " · " + ageLabel(ctx.months) + " old"}
       >
-        <Print />
+        <button
+          className="btn secondary noPrint"
+          aria-expanded={preview}
+          onClick={() => review(preview ? null : version)}
+        >
+          {preview ? "Close preview" : "Review visit summary"}
+        </button>
       </Head>
-      <VisitSummary ctx={ctx} logs={logs} />
+      {outdated && (
+        <div className="panel stack noPrint" role="alert">
+          The saved records changed. Refresh the preview before printing.
+          <button className="btn secondary" onClick={() => review(version)}>
+            Refresh preview
+          </button>
+        </div>
+      )}
+      <VisitSummary
+        ctx={ctx}
+        logs={logs}
+        preview={preview}
+        outdated={outdated}
+      />
       <div className="stack healthJournal noPrint">
         <section className="emergencyInfo">
           <div className="between wrap">
@@ -793,14 +835,52 @@ export function Health(ctx) {
             {ctx.parent && <Growth ctx={ctx} />}
             <section className="panel">
               <h2>Records & visits</h2>
-              <List
-                ctx={ctx}
-                items={all ? logs : logs.slice(0, 4)}
-                empty={
-                  "Health entries for " + ctx.child.name + " will appear here."
-                }
+              <Field
+                type="search"
+                label="Search health records"
+                placeholder="Notes, questions or YYYY-MM-DD"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  setAll(false);
+                }}
               />
-              {logs.length > 4 && (
+              <label className="field">
+                Record type
+                <select
+                  value={category}
+                  onChange={(e) => {
+                    filter(e.target.value);
+                    setAll(false);
+                  }}
+                >
+                  <option value="">All records</option>
+                  {healthKinds.filter(ctx.canRead).map((k) => (
+                    <option key={k} value={k}>
+                      {kinds[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {matchesProfile && (
+                <p>
+                  <b>Profile care notes</b> {p.medical}
+                </p>
+              )}
+              {(!matchesProfile || results.length > 0) && (
+                <List
+                  ctx={ctx}
+                  items={all ? results : results.slice(0, 4)}
+                  empty={
+                    query || category
+                      ? "No matching records. Try another date or keyword."
+                      : "Health entries for " +
+                        ctx.child.name +
+                        " will appear here."
+                  }
+                />
+              )}
+              {results.length > 4 && (
                 <button
                   className="link"
                   aria-expanded={all}
@@ -808,7 +888,7 @@ export function Health(ctx) {
                 >
                   {all
                     ? "Show recent records"
-                    : "View all " + logs.length + " records"}
+                    : "View all " + results.length + " records"}
                 </button>
               )}
             </section>
@@ -858,8 +938,7 @@ export function Health(ctx) {
               <h2>For the next doctor’s visit</h2>
               <p>
                 {ctx.parent ? "Save questions with your observations. " : ""}
-                Print / PDF includes the profile details above and your visible
-                health entries. Documents stay separate.
+                Choose Review visit summary above to check what you share.
               </p>
               {observations.map((r) => (
                 <div key={r.id}>

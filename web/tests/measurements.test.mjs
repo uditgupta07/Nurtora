@@ -28,6 +28,13 @@ test("Measurement chart preserves irregular gaps and skips missing values", () =
   assert.ok(top > 8 && bottom < 7 && points[0].y > points[2].y);
   assert.equal(plot(historyFor(logs, "headCm"), "headCm"), null);
 });
+test("the most recently created reading wins a same-minute tie", () => {
+  const history = historyFor(
+    [point("02", { kg: 8.2 }), point("02", { kg: 8.1 })],
+    "kg",
+  );
+  assert.equal(history.at(-1).value, 8.2);
+});
 test("Coincident growth entries and constant values yield finite coordinates", () => {
   const logs = [point("04", { headCm: 44 }), point("04", { headCm: 44 })];
   const chart = plot(historyFor(logs, "headCm"), "headCm");

@@ -192,6 +192,24 @@ input[type="file"]::file-selector-button {
 .visitPrint {
   display: none;
 }
+@media screen {
+  .visitPrint.reviewing {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+  }
+  .visitPrint.reviewing input {
+    width: auto;
+  }
+  .visitPrint.reviewing .printEntry {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .visitPrint.reviewing p {
+    white-space: pre-wrap;
+  }
+}
 @media (max-width: 700px) {
   .healthJournal > .pills:has(:nth-child(6)) {
     display: grid;
@@ -247,6 +265,9 @@ input[type="file"]::file-selector-button {
   margin: 16mm;
 }
 @media print {
+  body:has(.visitPrint) :is(.pageHead, .sharingNotice, .offline) {
+    display: none !important;
+  }
   body:has(.visitPrint) {
     page: visitReport;
   }

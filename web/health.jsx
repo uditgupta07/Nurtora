@@ -16,7 +16,11 @@ function day(at) {
 }
 
 export function Growth({ ctx }) {
-  const [key, select] = useState("kg");
+  const [key, select] = useState(
+    () =>
+      Object.keys(measures).find((k) => historyFor(ctx.records, k).length) ||
+      "kg",
+  );
   const history = historyFor(ctx.records, key);
   const first = history[0],
     last = history.at(-1);
@@ -115,6 +119,18 @@ export function Growth({ ctx }) {
                   <li key={r.id}>
                     <button
                       className="between"
+                      aria-label={
+                        "Edit " +
+                        label +
+                        " " +
+                        value +
+                        " " +
+                        unit +
+                        " on " +
+                        day(r.at) +
+                        " at " +
+                        clock(r.at)
+                      }
                       onClick={() => ctx.log("growth", r)}
                     >
                       <span>
@@ -559,35 +575,84 @@ export function Documents({ ctx }) {
   );
 }
 
-export function VisitSummary({ ctx, logs }) {
+export function VisitSummary({ ctx, logs, preview, outdated }) {
+  const [excluded, setExcluded] = useState([]);
+  const sections = [
+    ["observation", "Observations and questions"],
+    ["growth", "Growth measurements"],
+    ["vaccine", "Vaccinations"],
+    ["appointment", "Appointments"],
+  ];
   const p = ctx.child.profile;
+  if (outdated)
+    return (
+      <article className="visitPrint">
+        Refresh the visit summary to review recent changes.
+      </article>
+    );
   return (
-    <article className="visitPrint">
+    <article
+      className={preview ? "visitPrint panel stack reviewing" : "visitPrint"}
+    >
+      {preview && (
+        <div className="noPrint stack">
+          <b>Choose what to include</b>
+          <small>
+            Review the saved details below. Journal search filters do not apply.
+            Documents are excluded. The name and birth date are always included.
+          </small>
+          <div className="row wrap">
+            {[
+              [
+                "profile",
+                "Profile notes, allergies, restrictions and emergency contact",
+              ],
+              ...sections.filter(([kind]) => logs.some((r) => r.kind === kind)),
+            ].map(([kind, title]) => (
+              <label key={kind} className="row">
+                <input
+                  type="checkbox"
+                  checked={!excluded.includes(kind)}
+                  onChange={() =>
+                    setExcluded((old) =>
+                      old.includes(kind)
+                        ? old.filter((x) => x !== kind)
+                        : [...old, kind],
+                    )
+                  }
+                />
+                {title}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       <h2>Visit summary · {day(ctx.today)}</h2>
-      <p>Born {day(ctx.child.dob)} · Family entries in India time</p>
       <p>
-        <b>Allergies</b> · {p.allergies.join(", ") || "None recorded"}
-        <br />
-        <b>Dietary restrictions</b> · {p.restrictions || "None recorded"}
-        {ctx.parent && p.medical && (
-          <>
-            <br />
-            <b>Care notes</b> · {p.medical}
-          </>
-        )}
-        {p.emergency && (
-          <>
-            <br />
-            <b>Emergency contact</b> · {p.emergency}
-          </>
-        )}
+        <b>{ctx.child.name}</b> - Born {day(ctx.child.dob)} · Family entries in
+        India time
       </p>
-      {[
-        ["observation", "Observations and questions"],
-        ["growth", "Growth measurements"],
-        ["vaccine", "Vaccinations"],
-        ["appointment", "Appointments"],
-      ].map(([kind, title]) => {
+      {!excluded.includes("profile") && (
+        <p>
+          <b>Allergies</b> · {p.allergies.join(", ") || "None recorded"}
+          <br />
+          <b>Dietary restrictions</b> · {p.restrictions || "None recorded"}
+          {ctx.parent && p.medical && (
+            <>
+              <br />
+              <b>Care notes</b> · {p.medical}
+            </>
+          )}
+          {p.emergency && (
+            <>
+              <br />
+              <b>Emergency contact</b> · {p.emergency}
+            </>
+          )}
+        </p>
+      )}
+      {sections.map(([kind, title]) => {
+        if (excluded.includes(kind)) return null;
         const group = logs.filter((r) => r.kind === kind);
         return group.length ? (
           <section key={kind}>
@@ -609,6 +674,11 @@ export function VisitSummary({ ctx, logs }) {
         This summary contains family observations. A clinician can help
         interpret the measurements.
       </small>
+      {preview && (
+        <button className="btn noPrint" onClick={() => window.print()}>
+          Print / PDF
+        </button>
+      )}
     </article>
   );
 }

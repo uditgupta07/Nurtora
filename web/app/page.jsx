@@ -27,6 +27,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { api, ageLabel, monthsOld, now, dateLabel } from "../model.mjs";
+import { healthKinds } from "../measurements.mjs";
 import { canSee, canEdit, sharingLabel } from "../permissions.mjs";
 import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
@@ -433,7 +434,12 @@ export default function App() {
                 path.startsWith("sleep/") ||
                 path === "routines")))
         ) {
-          if (e.status === 409 && path.startsWith("records/")) open(null);
+          if (
+            e.status === 409 &&
+            path.startsWith("records/") &&
+            !healthKinds.includes(modal?.kind)
+          )
+            open(null);
           try {
             const latest = await api("state");
             if (sharingChanged(state, latest)) {
@@ -444,7 +450,7 @@ export default function App() {
             if (e.status === 409) onConflict?.();
           } catch (refreshError) {
             if (refreshError.status === 401) signedOut();
-            else if (path === "handover" && e.status === 409) {
+            else if ((path === "handover" || onFailure) && e.status === 409) {
               connectionFailed(refreshError);
               onFailure?.(refreshError);
             } else if (state) location.reload();
@@ -568,8 +574,11 @@ export default function App() {
       modal?.kind &&
       (!state?.children.some((c) => c.id === modal.childId) ||
         (modal.item && !state?.records.some((r) => r.id === modal.item.id)))
-    )
+    ) {
+      if (healthKinds.includes(modal.kind) && modal.item && state)
+        toast("This record is no longer available. The editor was closed.");
       open(null);
+    }
   }, [state, modal]);
   const hosted = state?.hosted;
   const ready = !!state;

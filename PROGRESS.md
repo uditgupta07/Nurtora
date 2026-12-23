@@ -1,8 +1,19 @@
 # Nurtora development status
 
-**Family caregiver handover.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
+**Growth and health records.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies sixteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Growth and health records
+
+Continued locally from `89aeaac`. No migration or dependency changes. Only synthetic data was used. No external AI, external notifications, clinical interpretation, automatic scheduling, push or deployment.
+
+- Reproduced acceptance of pre-birth measurements and incorrect latest readings when two entries shared a minute. Create and edit now check birth through the current India minute. Existing entries are preserved. Growth defaults to an available series with dated, unit-labelled edit controls.
+- Health search matches titles, dates, notes, onset and doctor questions. Filter by authorized record type. Profile care notes remain parent-only. Home and Calendar use the same saved appointment records.
+- The previous timeline conflict handler closed the editor. Health drafts now remain available on failed saves and stale edits. Compare with the latest saved entry and review combined fields before saving. Explicit dismissal asks before discarding edits. Loss of access closes the editor.
+- Review visit summary uses the same content as print/PDF. Select profile details and record groups separately from journal search. A changed snapshot requires refresh during review. Child identity and date of birth remain on the summary. Documents and private notes outside the health journal stay separate. Use a trusted device for exported copies.
+
+Verification passed for 74 Python tests, 17 JavaScript tests, production build, lint, compilation, pip check and nine Chromium suites (visits, health, handover, offline, family, reminders, browser, conflicts and usability). On mobile and desktop browser layouts, checked failed saves, concurrent changes, search, appointment consistency, summary refresh and sibling switching. Extracted text from synthetic parent and caregiver PDFs confirmed permitted appointments, restricted growth data and observation exclusions. Python and npm audits reported zero known vulnerabilities. Physical printing remains untested.
 
 ## Family caregiver handover
 

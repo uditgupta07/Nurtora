@@ -106,7 +106,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 
 | Capability | Status | Evidence or next step |
 | --- | --- | --- |
-| Growth recording, allergies, health notes, observation journal and doctor questions | Implemented | Structured entry supports measurements, symptom onset, notes, visit questions and parent-only fields. |
+| Growth recording, allergies, health notes, observation journal and doctor questions | Tested | [Visit checks](../web/tests/visits.cjs) cover health search, date validation, failed saves, concurrent edit review, scoped printing and sibling isolation. Profile notes and observations remain parent-only. |
 | Growth charts, vaccination, dental and vision reminders, appointment calendar and health summary | Tested | [Health](HEALTH.md) plots actual family measurements, links the relevant WHO references, schedules manual check-ups and prints a role-scoped summary. No automated clinical interpretation. |
 | Validated vaccination schedules and medical reference interpretation | Requires professional review | Verify country-specific sources, ages, catch-up guidance and revision processes before automation. |
 | Secure health document vault | In progress | Encrypted local copies for fictional data, role checks, bounded image and PDF conversion, export, deletion and snapshot restore tested. Production isolation, key management, malware scanning and retention remain open. |

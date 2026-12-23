@@ -46,6 +46,60 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_growth_dates_and_health_export_scope(self):
+        child = self.demo()["children"][0]["id"]
+        record = dict(
+            childId=child, kind="growth", title="Family reading", data={"kg": 8}
+        )
+        for date in ["1900-01-01T12:00", "2999-01-01T12:00", "2026-02-30T12:00"]:
+            self.assertEqual(
+                422, self.c.post("/api/records", json=dict(record, at=date)).status_code
+            )
+        saved = self.ok(self.c.post("/api/records", json=record))
+        reading = next(r for r in saved["records"] if r["title"] == "Family reading")
+        path = "/api/records/" + reading["id"]
+        revision = reading["revision"]
+        self.assertEqual(
+            422,
+            self.c.patch(
+                path, json=dict(at="1900-01-01T12:00", revision=revision)
+            ).status_code,
+        )
+        self.ok(self.c.patch(path, json=dict(data={"kg": 8.1}, revision=revision)))
+        self.assertEqual(
+            409,
+            self.c.patch(
+                path, json=dict(data={"kg": 8.2}, revision=revision)
+            ).status_code,
+        )
+        self.ok(
+            self.c.post(
+                "/api/records",
+                json=dict(
+                    record, kind="observation", data={"questions": "Private question"}
+                ),
+            )
+        )
+        guest = self.client()
+        self.demo(guest)
+        invite = self.ok(
+            self.c.post(
+                "/api/invite", json={"role": "caregiver", "categories": ["schedule"]}
+            )
+        )
+        self.ok(guest.post("/api/join", json={"code": invite["inviteCode"]}))
+        self.assertEqual(
+            404,
+            guest.patch(
+                path, json=dict(data={"kg": 8.2}, revision=revision)
+            ).status_code,
+        )
+        for endpoint in ["/api/state", "/api/export"]:
+            response = guest.get(endpoint)
+            self.ok(response)
+            self.assertNotIn("Private question", response.text)
+            self.assertNotIn("Family reading", response.text)
+
     def test_handover_scope_and_racing_edits(self):
         from concurrent.futures import ThreadPoolExecutor
 

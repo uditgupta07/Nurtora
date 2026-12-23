@@ -2,6 +2,11 @@
 
 Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.md) contains detailed test evidence.
 
+## Growth and health records
+
+- Fixed same-minute growth ordering and rejected dates before birth on create and edit.
+- Added health search and type filters, draft review for concurrent edits and a selectable, permission-scoped visit preview for printing or saving as PDF.
+
 ## Family caregiver handover
 
 - Added a Home shortcut, recent care across midnight and a pending schedule preview with Calendar access.

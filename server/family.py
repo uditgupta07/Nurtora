@@ -422,7 +422,7 @@ def remove_child(id: str, req: Request, revision: str | None = None):
         return state(db, cookie(req))
 
 
-def validate_record(kind, title, data, at):
+def validate_record(db, child, kind, title, data, at):
     check(kind in KINDS, "Unknown record type.", 422)
     check(valid_date(at, True), "Use YYYY-MM-DDTHH:mm in India time.", 422)
     check(title.strip(), "Please add a title.", 422)
@@ -434,7 +434,14 @@ def validate_record(kind, title, data, at):
             "Add at least one measurement.",
             422,
         )
-        check(at <= stamp(), "Use a measurement time up to now.", 422)
+        dob = db.execute("SELECT dob FROM children WHERE id=?", (child,)).fetchone()[
+            "dob"
+        ]
+        check(
+            dob <= at[:10] and at <= stamp(),
+            "Use a measurement date from birth through now.",
+            422,
+        )
     for key in {
         "sleep": ["minutes"],
         "feed": ["ml"],
@@ -510,7 +517,7 @@ def create_routine(payload: Routine, req: Request):
                     "task",
                     at,
                     item.title.strip(),
-                    validate_record("task", item.title, data, at),
+                    validate_record(db, payload.childId, "task", item.title, data, at),
                 ),
             )
         audit(db, user, "routine.created")
@@ -571,7 +578,9 @@ def new_record(payload: Record, req: Request):
             )
         )
         at = payload.at or stamp()
-        data = validate_record(payload.kind, payload.title, payload.data, at)
+        data = validate_record(
+            db, payload.childId, payload.kind, payload.title, payload.data, at
+        )
         check_link(db, payload.kind, payload.data)
         if payload.requestId:
             # Recheck authorization before lookup and return only fresh state.
@@ -663,7 +672,12 @@ def change_record(id: str, payload: RecordPatch, req: Request):
         if row["kind"] == "task" and merged.get("mealSlot"):
             merged["subtitle"] = ""
         data = validate_record(
-            row["kind"], title, {k: v for k, v in merged.items() if v is not None}, at
+            db,
+            row["child"],
+            row["kind"],
+            title,
+            {k: v for k, v in merged.items() if v is not None},
+            at,
         )
         if (title.strip(), at) != (row["title"], row["at"]) or any(
             key != "done" and value != previous.get(key)

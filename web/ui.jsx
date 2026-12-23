@@ -25,6 +25,7 @@ import {
   Syringe,
   Video,
 } from "lucide-react";
+import { healthKinds } from "./measurements.mjs";
 import { kinds, clock, dateLabel, duration, now, upcoming } from "./model.mjs";
 export const icons = {
   feed: Milk,
@@ -224,7 +225,7 @@ export function details(r) {
     d.subtitle,
     d.ml && d.ml + " ml",
     d.minutes && duration(d.minutes),
-    d.kg && d.kg + " kg",
+    d.kg && (r.kind === "growth" ? "Weight " : "") + d.kg + " kg",
     d.cm && (r.kind === "growth" ? "Length / height " : "") + d.cm + " cm",
     d.headCm && "Head circumference " + d.headCm + " cm",
     d.amount && "₹" + d.amount,
@@ -253,6 +254,9 @@ export function List({ items, ctx, empty = "No entries yet.", dated = true }) {
                 </small>
               )}
               {details(r) && <small>{details(r)}</small>}
+              {r.kind === "observation" && r.data.questions && (
+                <small>Questions for the doctor - {r.data.questions}</small>
+              )}
             </span>
           </button>
           {["task", "reminder"].includes(r.kind) && <Done r={r} ctx={ctx} />}
@@ -334,8 +338,34 @@ function NoteAudience({ ctx, readers, change }) {
   );
 }
 export function Entry({ ctx, entry, onClose }) {
-  const { item: r, kind, at, defaults } = entry,
-    d = r?.data || defaults || {},
+  const { kind, at, defaults } = entry;
+  const health = healthKinds.includes(kind);
+  const [base, setBase] = useState(entry.item);
+  const r = health ? base : entry.item;
+  const dirty = useRef(false);
+  const form = useRef(null);
+  const latest = health && r && ctx.records.find((item) => item.id === r.id);
+  const stale = latest && latest.revision !== r.revision;
+  function review() {
+    const value = (item, name) =>
+      String(
+        (["at", "title"].includes(name) ? item[name] : item.data[name]) ?? "",
+      );
+    for (const field of form.current.elements) {
+      if (field.name && field.value === value(r, field.name))
+        field.value = value(latest, field.name);
+    }
+    setBase(latest);
+    setFailure("");
+  }
+  function dismiss() {
+    if (
+      !health ||
+      (!busy && (!dirty.current || confirm("Discard your unsaved changes?")))
+    )
+      onClose();
+  }
+  const d = r?.data || defaults || {},
     label = kinds[kind],
     choices = types[kind],
     isEvent = upcoming.includes(kind);
@@ -348,7 +378,7 @@ export function Entry({ ctx, entry, onClose }) {
   const [invalidMeasurement, warn] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || stale) return;
     setFailure("");
     const failed = (error) =>
       setFailure(
@@ -400,11 +430,18 @@ export function Entry({ ctx, entry, onClose }) {
     }
   }
   return (
-    <Modal onClose={onClose} title={(r ? "" : "Add ") + label.toLowerCase()}>
+    <Modal onClose={dismiss} title={(r ? "" : "Add ") + label.toLowerCase()}>
       {kind === "sleep" && !r && ctx.timer && (
         <ActiveSleep ctx={ctx} onClose={onClose} />
       )}
-      <form className="stack" onSubmit={submit}>
+      <form
+        className="stack"
+        ref={form}
+        onInput={() => {
+          dirty.current = true;
+        }}
+        onSubmit={submit}
+      >
         <fieldset disabled={readOnly || busy} className="stack">
           <div className="row">
             <Badge kind={kind} />
@@ -437,7 +474,15 @@ export function Entry({ ctx, entry, onClose }) {
           />
           <Field
             name="at"
-            label={kind === "sleep" ? "Start time" : "Date and time"}
+            label={
+              kind === "growth"
+                ? "Measurement date and time"
+                : kind === "sleep"
+                  ? "Start time"
+                  : "Date and time"
+            }
+            min={kind === "growth" ? ctx.child.dob + "T00:00" : undefined}
+            max={kind === "growth" ? ctx.minute : undefined}
             type="datetime-local"
             required
             defaultValue={initialTime}
@@ -583,9 +628,30 @@ export function Entry({ ctx, entry, onClose }) {
               change={setReaders}
             />
           )}
-          {failure && <p role="alert">{failure}</p>}
+          {stale && !readOnly && (
+            <div role="alert" className="stack">
+              <b>This record changed while you were editing.</b>
+              <p>
+                Latest saved entry {latest.title} / {dateLabel(latest.at, true)}{" "}
+                / {clock(latest.at)}
+              </p>
+              <p>
+                {[details(latest), latest.data.since, latest.data.questions]
+                  .filter(Boolean)
+                  .join(" / ")}
+              </p>
+              <small>
+                Keep your edits and bring in new values for fields you did not
+                change. Review before saving.
+              </small>
+              <button className="btn secondary" type="button" onClick={review}>
+                Review combined changes
+              </button>
+            </div>
+          )}
+          {failure && !stale && <p role="alert">{failure}</p>}
           {!readOnly && (
-            <button disabled={busy} className="btn">
+            <button disabled={busy || !!stale} className="btn">
               <Check size={18} />{" "}
               {busy ? "Saving..." : "Save " + label.toLowerCase()}
             </button>
@@ -595,7 +661,7 @@ export function Entry({ ctx, entry, onClose }) {
           <button
             type="button"
             className="danger link"
-            disabled={busy}
+            disabled={busy || !!stale}
             onClick={async () => {
               if (
                 confirm("Permanently delete this entry?") &&
