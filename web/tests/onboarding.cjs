@@ -42,7 +42,7 @@ async function test() {
     await input("weightDate").fill("2025-09-01");
     await page.getByText("Food, allergies & feeding", { exact: true }).click();
     await input("allergies").fill("Egg, Milk");
-    await input("feedingMethod").selectOption("Mixed feeding");
+    await input("feedingMethod").selectOption("Both");
     await page.getByText("Health & emergency contact", { exact: true }).click();
     await input("conditions").fill("Fictional condition");
     await input("medications").fill("Sample medication");
@@ -62,7 +62,7 @@ async function test() {
     const owner = await state(page);
     const child = owner.children.find((c) => c.name === "Aru");
     assert.equal(child.relationship, "Aunt");
-    assert.equal(child.profile.feedingMethod, "Mixed feeding");
+    assert.equal(child.profile.feedingMethod, "Both");
     assert.equal(child.profile.languages, "Hindi");
     const rows = owner.records.filter((r) => r.childId === child.id);
     assert.equal(rows.length, 1);

@@ -4,6 +4,10 @@ The local library is for parent-led demonstrations with synthetic profiles. Its 
 
 ## Nutrition
 
+**Feeding Basics · pending professional review.** The seven sections in [Nutrition](../web/library.jsx) link to their sources. [WHO](https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding) and [India’s National Health Mission](https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=18) inform the overview. See also [CDC cues](https://www.cdc.gov/infant-toddler-nutrition/mealtime/signs-your-child-is-hungry-or-full.html), [NHS allergens](https://www.nhs.uk/baby/weaning-and-feeding/food-allergies-in-babies-and-young-children/) and [NHS milk transitions](https://www.nhs.uk/baby/weaning-and-feeding/drinks-and-cups-for-babies-and-young-children/). The profile birth date determines which section starts open. It never switches off breastfeeding.
+
+Current and future days display flexible milk options from the parent-only profile. They are independent of recipe eligibility and do not generate tasks, reminders or serving targets. Logging from today creates a regular feed visible under the existing feeding permissions. Editing the preference never changes prior logs.
+
 Read the [recipe release guide](REVIEW.md) for the distinction between samples, pending review and published versions. The source of the eight examples is [recipes.json](../server/recipes.json). The server chooses which versions can appear before the web client applies profile and date filters.
 
 The planner presents **optional examples**, never targets, portions, a nutritionally complete schedule or a prescription. Sample ingredients and preparation steps draw on the following public resources.

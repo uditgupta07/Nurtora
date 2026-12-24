@@ -94,9 +94,8 @@ test("Suggestions fill gaps around existing plans and assign only within availab
   assert.equal(rows.find((r) => r.type === "play").time, "10:35");
   assert.equal(rows.find((r) => r.type === "feed").mealSlot, "Lunch");
   assert.equal(
-    suggest(options, "2027-01-01", saved, times).find((r) => r.type === "feed")
-      .mealSlot,
-    "",
+    suggest(options, "2027-01-01", saved, times).some((r) => r.type === "feed"),
+    false,
   );
   const swapped = swapTimes(rows, rows[0], rows[1]);
   assert.equal(swapped[1].title, rows[1].title);

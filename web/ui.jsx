@@ -26,6 +26,7 @@ import {
   Video,
 } from "lucide-react";
 import { kinds, clock, dateLabel, duration, now, upcoming } from "./model.mjs";
+import { milkBlocks } from "./feeding.mjs";
 export const icons = {
   feed: Milk,
   sleep: MoonStar,
@@ -286,8 +287,68 @@ export function Done({ r, ctx }) {
     </button>
   );
 }
+// These are private views of a preference, never timed tasks or targets.
+export function FlexibleFeeds({ ctx, day, preview = false }) {
+  const blocks = milkBlocks(ctx, day);
+  if (!blocks.length) return null;
+  const today = day === ctx.today;
+  return (
+    <section className="flexFeeds stack" aria-label="Flexible milk feeds">
+      <div>
+        <b>Flexible milk feeds</b>
+        <small>Throughout the day · No set times or targets</small>
+      </div>
+      {blocks.map((type) => {
+        const breast = type === "Breastfeeding";
+        const logs = ctx.records.filter(
+          (r) =>
+            r.kind === "feed" &&
+            r.at.startsWith(day) &&
+            (r.title === type ||
+              (breast && r.title === "Expressed breast milk")),
+        );
+        return (
+          <div className="between wrap" key={type}>
+            <span>
+              <b>{breast ? "Breastfeed" : "Formula"}</b>
+              {logs.length > 0 && (
+                <small>Last logged at {clock(logs[0].at)}</small>
+              )}
+            </span>
+            {today && !preview && ctx.canWrite?.("feed") && (
+              <button
+                className="link"
+                onClick={() =>
+                  ctx.log("feed", null, undefined, {
+                    title: type,
+                    flexible: true,
+                  })
+                }
+              >
+                {breast ? "Log breastfeed" : "Log formula"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {today && !preview && (
+        <small>
+          Logging is optional. Saved feeds are visible to people with feeding
+          access.
+        </small>
+      )}
+    </section>
+  );
+}
 const types = {
-  feed: ["Milk feed", "Breastfeeding", "Formula", "Solid food", "Snack"],
+  feed: [
+    "Milk feed",
+    "Breastfeeding",
+    "Expressed breast milk",
+    "Formula",
+    "Solid food",
+    "Snack",
+  ],
   sleep: ["Nap", "Night sleep"],
   diaper: ["Wet diaper", "Dirty diaper", "Mixed diaper", "Dry diaper"],
   mood: ["Happy", "Curious", "Sleepy", "Fussy", "Calm"],
@@ -347,7 +408,12 @@ export function Entry({ ctx, entry, onClose }) {
   const { item: r, kind, at, defaults } = entry,
     d = r?.data || defaults || {},
     label = kinds[kind],
-    choices = types[kind],
+    flexible = kind === "feed" && !r && defaults?.flexible,
+    choices = flexible
+      ? defaults.title === "Breastfeeding"
+        ? ["Breastfeeding", "Expressed breast milk"]
+        : ["Formula"]
+      : types[kind],
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
   const readOnly = !ctx.canWrite(kind, r);
@@ -357,7 +423,7 @@ export function Entry({ ctx, entry, onClose }) {
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)),
-      data = { ...d };
+      data = flexible ? {} : { ...d };
     if (kind === "growth" && d.dateOnly) f.at += "T00:00";
     if (kind === "growth" && !f.kg && !f.cm && !f.headCm) {
       warn(true);
@@ -442,8 +508,14 @@ export function Entry({ ctx, entry, onClose }) {
                   : "Date and time"
             }
             type={dateOnly ? "date" : "datetime-local"}
-            min={dateOnly ? ctx.child.dob : undefined}
-            max={dateOnly ? ctx.today : undefined}
+            min={
+              dateOnly
+                ? ctx.child.dob
+                : flexible
+                  ? ctx.child.dob + "T00:00"
+                  : undefined
+            }
+            max={dateOnly ? ctx.today : flexible ? now() : undefined}
             required
             defaultValue={dateOnly ? r.at.slice(0, 10) : (r?.at ?? at ?? now())}
           />
@@ -462,7 +534,13 @@ export function Entry({ ctx, entry, onClose }) {
           {kind === "sleep" && !r && !ctx.timer && (
             <StartSleep ctx={ctx} onClose={onClose} />
           )}
-          {kind === "feed" && (
+          {flexible && (
+            <small>
+              Record a feed that happened. This log is shared with people who
+              have feeding access.
+            </small>
+          )}
+          {kind === "feed" && !flexible && (
             <Field
               label="Amount in ml (optional)"
               type="number"

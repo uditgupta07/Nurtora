@@ -184,11 +184,19 @@ export function suggest(ctx, day, rows, { start, end, helper, from, until }) {
     ":" +
     String(m % 60).padStart(2, "0");
   const age = monthsOld(ctx.child.dob, day);
+  const currentAge = monthsOld(ctx.child.dob, ctx.today || day);
   const used = new Set(rows.map((r) => r.time));
   const ideas = ["hygiene", "play", "feed", "outdoor", "sleep"];
   const result = [];
   for (const [index, type] of ideas.entries()) {
     if (rows.some((r) => r.type === type)) continue;
+    // Milk is flexible. Only a meal-planning link belongs on a timed draft.
+    if (
+      type === "feed" &&
+      (!(age >= 6 && age <= 12 && currentAge >= 6 && currentAge <= 12) ||
+        !ctx.canRead("feed"))
+    )
+      continue;
     const target =
       minutes(start) +
       Math.round(((minutes(end) - minutes(start)) * index) / 4);
@@ -206,7 +214,8 @@ export function suggest(ctx, day, rows, { start, end, helper, from, until }) {
       time,
       helper && time >= from && time <= until ? helper : "Anyone",
     );
-    if (type === "feed" && age >= 6 && age <= 12 && ctx.canRead("feed")) {
+    if (type === "feed") {
+      item.title = "Check meal plan";
       item.mealSlot = t < 660 ? "Breakfast" : t < 960 ? "Lunch" : "Dinner";
     }
     if (type === "play") item.autoPlay = true;

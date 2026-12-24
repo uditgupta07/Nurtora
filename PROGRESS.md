@@ -4,6 +4,11 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Feeding Basics and flexible milk feeds
+
+- Milk choices remain parent-only. Home, Calendar, draft routines and Nutrition derive untimed blocks from the current profile. Optional feed observations follow existing category grants. No migration, automated feeds, stopping age or quantities. Education and recipes still require professional review.
+- Local production build, compilation, lint and dependency checks passed. Passed 72 Python tests with one optional skip and 22 Node tests including age and milk combinations. Synthetic Chromium checks covered feeding, registration, routine editing and the main app.
+
 ## Daily routine planning
 
 - Home and Calendar use one day editor. Suggestions respect saved plans and appointments, the selected time window, caregiver availability, child age, interests and existing play preferences. Availability is entered for the draft. Assignments use existing family display names. Play links retain the chosen activity while age eligible. No provider calls or feeding quantities.

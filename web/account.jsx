@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Relationship, Measurement, CareDetails } from "./profileFields";
+import { currentMilk, milkChoices } from "./feeding.mjs";
 import { api } from "./model.mjs";
 import {
   ArrowRight,
@@ -480,6 +481,28 @@ export function Profile({ ctx, person, onDone }) {
           </div>
         </details>
       )}
+      <label className="field">
+        What does your child currently receive?
+        <select
+          name="feedingMethod"
+          defaultValue={currentMilk(p.feedingMethod) || p.feedingMethod || ""}
+        >
+          <option value="">Skip for now</option>
+          {p.feedingMethod && !currentMilk(p.feedingMethod) && (
+            <option value={p.feedingMethod}>
+              Previously {p.feedingMethod} · milk not specified
+            </option>
+          )}
+          {milkChoices.map((choice) => (
+            <option key={choice}>{choice}</option>
+          ))}
+        </select>
+      </label>
+      <small>
+        Parents only · Choose both for breast milk and formula, even if your
+        child also eats solids. This updates flexible options in the routine and
+        meal planner.
+      </small>
       <details open={!!person}>
         <summary>Food, allergies & feeding</summary>
         <div className="stack">
@@ -509,21 +532,6 @@ export function Profile({ ctx, person, onDone }) {
             maxLength={500}
             defaultValue={p.restrictions}
           />
-          <label className="field">
-            Feeding method · parents only
-            <select name="feedingMethod" defaultValue={p.feedingMethod || ""}>
-              <option value="">Not recorded</option>
-              {[
-                "Breastfeeding",
-                "Formula",
-                "Mixed feeding",
-                "Solid foods",
-                "Other",
-              ].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
         </div>
       </details>
       <CareDetails profile={p} editing={!!person} />

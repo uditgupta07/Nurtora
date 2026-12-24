@@ -1487,3 +1487,31 @@ button.link,
 .routineDraft small {
   color: var(--muted);
 }
+
+.flexFeeds {
+  background: var(--mint);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-block: 12px;
+  gap: 10px;
+}
+.flexFeeds small {
+  display: block;
+  color: var(--muted);
+}
+.flexFeeds .between {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.flexFeeds .link {
+  min-height: 40px;
+}
+.feedingBasics details {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+}
+.feedingBasics summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 6px;
+}

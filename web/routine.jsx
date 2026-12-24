@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ArrowUp, ArrowDown, Copy, Plus } from "lucide-react";
-import { Modal, Field, Badge } from "./ui";
+import { Modal, Field, Badge, FlexibleFeeds } from "./ui";
 import { clock, dateLabel } from "./model.mjs";
 import { dayMeals, dayPlay } from "./library";
 import {
@@ -19,6 +19,7 @@ export function RoutineModes({ ctx, day }) {
   if (!ctx.canWrite("task")) return null;
   return (
     <>
+      <FlexibleFeeds ctx={ctx} day={day} />
       <div className="row wrap routineModes">
         {["Suggest a routine", "Build my own"].map((name) => (
           <button
@@ -184,6 +185,7 @@ function Editor({ ctx, day, mode, close }) {
         <p>
           <b>{ctx.child.name}</b> · {dateLabel(day, true)} · India time
         </p>
+        <FlexibleFeeds ctx={ctx} day={day} preview />
         {stale && (
           <div className="sharingNotice" role="alert">
             This schedule changed. Your draft is still below. Reload to replace

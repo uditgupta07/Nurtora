@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Connected the private milk preference to flexible routine and meal planner blocks with optional feeding logs. Added seven source-linked Feeding Basics topics pending professional review.
+
 - Added editable suggested and custom routines on Home and Calendar. Day saves check for concurrent edits. Skips stay separate from completions. Meal links display eligible published editions only.
 
 - Added invited adult email signup, private per-child relationship labels, optional dated measurements in Health and parent-only care details. Profile entries never establish clinician verification.

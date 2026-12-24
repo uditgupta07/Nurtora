@@ -72,7 +72,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Capability | Status | Evidence or next step |
 | --- | --- | --- |
 | Daily suggestions, week planning, month navigation, swapping, favourites and logging consumption | Implemented | [Nutrition planner](../web/library.jsx) provides a sample 6–12 month catalogue with dated selections. |
-| Indian recipes, preparation instructions, time estimates, age checks, family-meal adaptation and education | Implemented | Includes khichdi and palak dal examples, feeding readiness and safety guidance. Broader regional coverage remains open. |
+| Indian recipes, preparation instructions, time estimates, age checks, family-meal adaptation and education | Implemented | Includes sample meals, seven sourced Feeding Basics topics pending review and [tested milk preferences and optional logs](../web/tests/feeding.cjs). Broader regional coverage remains open. |
 | Vegetarian, non-vegetarian and vegan choices, known allergy filtering and restrictions | Implemented | Conservative dictionary and age filters. Unknown restrictions pause suggestions. No safety guarantee. |
 | Budget, seasonality and substitutions | In progress | Budget setting omits a higher-cost example. Add local pricing, seasonal availability and reviewed ingredient-level substitutions. |
 | Weekly grocery generation, check-off, inventory, introduction diary and food preference tracking | Implemented | Per-child shopping and taste records. No stock depletion or household procurement automation. |

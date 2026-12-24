@@ -1,4 +1,5 @@
-import { resolveMeals, planItems } from "../planning.mjs";
+import { milkBlocks } from "../feeding.mjs";
+import { resolveMeals, planItems, suggest } from "../planning.mjs";
 import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -233,4 +234,78 @@ test("Routine links require exact published meals and recalculate play by date a
     ),
   );
   assert.deepEqual(resolve()[2], manual);
+});
+
+test("Milk preferences stay flexible across ages, including beyond two years", () => {
+  const methods = [
+    ["Breast milk", true, false],
+    ["Formula", false, true],
+    ["Both", true, true],
+    ["Neither", false, false],
+    ["", false, false],
+    ["Breastfeeding", true, false],
+    ["Mixed feeding", true, true],
+    ["Solid foods", false, false],
+    ["Other", false, false],
+  ];
+  for (const [months, dob] of [
+    [0, "2026-12-20"],
+    [5, "2026-06-21"],
+    [6, "2026-06-20"],
+    [12, "2025-12-20"],
+    [13, "2025-11-20"],
+    [30, "2024-06-20"],
+  ]) {
+    for (const [feedingMethod, breast, formula] of methods) {
+      const p = model(months, { feedingMethod });
+      p.child.dob = dob;
+      p.canRead = p.canWrite = () => true;
+      const html = renderer.renderToStaticMarkup(
+        React.createElement(lib.Nutrition, p),
+      );
+      assert.equal(html.includes("Log breastfeed"), breast);
+      assert.equal(html.includes("Log formula"), formula);
+      const solids = months >= 6 && months <= 12;
+      assert.equal(lib.dayMeals(p).length > 0, solids);
+      const items = suggest(p, p.today, [], { start: "08:00", end: "20:00" });
+      assert.equal(
+        items.some((item) => item.type === "feed"),
+        solids,
+      );
+      assert.ok(!items.some((item) => /breast|formula|milk/i.test(item.title)));
+      assert.equal(p.records.length, 0);
+    }
+  }
+});
+test("A private feeding method never creates shared prompts or backfills history", () => {
+  const p = model(8, { feedingMethod: "Both" });
+  assert.deepEqual(milkBlocks(p, "2026-12-19"), []);
+  assert.deepEqual(milkBlocks({ ...p, parent: false }, p.today), []);
+  assert.deepEqual(milkBlocks({ ...p, canRead: () => false }, p.today), []);
+  assert.deepEqual(milkBlocks(p, "2029-12-20"), ["Breastfeeding", "Formula"]);
+  p.child.profile.allergies = ["unknown"];
+  assert.deepEqual(lib.dayMeals(p), []);
+  assert.deepEqual(milkBlocks(p, p.today), ["Breastfeeding", "Formula"]);
+});
+test("Feeding Basics uses profile age, always labels review status and links each topic", () => {
+  const p = model();
+  for (const [dob, topic] of [
+    ["2026-09-12", "Hunger and fullness cues"],
+    ["2026-06-20", "Starting solids"],
+    ["2024-06-20", "Milk transitions"],
+  ]) {
+    p.child.dob = dob;
+    const html = renderer.renderToStaticMarkup(
+      React.createElement(lib.Safety, { p }),
+    );
+    assert.match(html, /Pending professional review/);
+    assert.match(html, /nhm.gov.in/);
+    assert.match(html, /www.who.int/);
+    const topics = html.match(/<details.*?<\/details>/g);
+    assert.equal(topics.length, 7);
+    assert.ok(topics.every((t) => t.includes('href="https://')));
+    assert.ok(
+      topics.find((t) => t.startsWith("<details open")).includes(topic),
+    );
+  }
 });

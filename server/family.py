@@ -321,6 +321,10 @@ def check_profile(fields):
                 value
                 in (
                     "",
+                    "Breast milk",
+                    "Both",
+                    "Neither",
+                    # Accept profiles saved by older clients.
                     "Breastfeeding",
                     "Formula",
                     "Mixed feeding",

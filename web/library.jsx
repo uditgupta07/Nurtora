@@ -41,8 +41,8 @@ import {
   Waves,
   Wind,
 } from "lucide-react";
-import { Modal, Pending as Action } from "./ui";
-import { monthsOld, move as shift } from "./model.mjs";
+import { Modal, Pending as Action, FlexibleFeeds } from "./ui";
+import { ageLabel, monthsOld, move as shift } from "./model.mjs";
 
 const oneDay = 86400000;
 const stamp = (iso) => Date.parse(iso + "T12:00:00Z");
@@ -375,36 +375,100 @@ export function dayMeals(p, day = p.today) {
   return selected;
 }
 
-function Safety() {
+const nhs = "https://www.nhs.uk/baby/weaning-and-feeding/";
+const infantFeeding = [
+  "WHO · Infant and young child feeding",
+  "https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding",
+];
+const indiaFeeding = [
+  "National Health Mission India · Infant and young child feeding",
+  "https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=18",
+];
+const feedingTopics = [
+  [
+    "Starting solids",
+    "Around six months, look for signs together. Can your baby sit upright with support, hold their head steady and swallow food instead of pushing it out? Age alone doesn’t show readiness. Avoid honey before the first birthday.",
+    readiness,
+    ["CDC · Foods to avoid", cdc + "foods-and-drinks-to-avoid-or-limit.html"],
+  ],
+  [
+    "Hunger and fullness cues",
+    "A baby may turn towards milk or bring hands to their mouth when hungry. An older baby may reach for food. Closing the mouth, turning away or pushing food away can mean they’ve had enough. Pause without pressure.",
+    [
+      "CDC · Hunger and fullness",
+      "https://www.cdc.gov/infant-toddler-nutrition/mealtime/signs-your-child-is-hungry-or-full.html",
+    ],
+  ],
+  [
+    "Safe textures",
+    "Start with soft textures your baby can manage, such as mashed food. As chewing and swallowing skills develop, gradually offer more texture. A birthday alone doesn’t decide the next step.",
+    readiness,
+    infantFeeding,
+  ],
+  [
+    "Choking prevention",
+    "Stay close and watch throughout the meal. Have your child sit upright and alert. Avoid hard, round or sticky pieces such as whole grapes, whole nuts and spoonfuls of thick nut butter. Change the shape and texture before serving.",
+    choking,
+    [
+      "NHS · Preparing food safely",
+      "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/",
+    ],
+  ],
+  [
+    "Allergens",
+    "Once solids start, introduce common allergens one at a time so you can notice a reaction. Check ingredients and cross-contact warnings. If your child has eczema or a known allergy, discuss introductions with their paediatrician first.",
+    [
+      "NHS · Food allergies",
+      nhs + "food-allergies-in-babies-and-young-children/",
+    ],
+  ],
+  [
+    "Food hygiene",
+    "Wash your hands and your child’s hands before meals. Clean bowls, spoons, boards and work surfaces. Keep raw meat and eggs separate from food that’s ready to eat.",
+    [
+      "NHS · Food safety and hygiene",
+      nhs + "childrens-food-safety-and-hygiene/",
+    ],
+  ],
+  [
+    "Milk transitions",
+    "Starting solids doesn’t mean stopping milk feeds. Breast milk or infant formula remains the main milk drink during the first year. You can keep breastfeeding alongside family foods. Discuss changes with your child’s clinician, especially if allergies or special diets are involved.",
+    infantFeeding,
+    [
+      "NHS · Milk and other drinks",
+      nhs + "drinks-and-cups-for-babies-and-young-children/",
+    ],
+  ],
+];
+
+export function Safety({ p }) {
+  const age = monthsOld(p.child.dob, p.today);
   return (
-    <div className="lib-details">
-      <h3>Ready for solids?</h3>
+    <div className="lib-details feedingBasics">
+      <div className="sharingNotice">
+        <b>Pending professional review</b>General education for families. Your
+        child’s clinician can help with individual questions.
+      </div>
+      <h3>
+        {p.child.name} · {ageLabel(age)} old
+      </h3>
       <p>
-        At around six months, look for steady head control, sitting upright with
-        support, interest in food and the ability to swallow. Continue usual
-        breast milk or infant formula feeds. Ask your paediatrician about
-        readiness, allergies or special diets.
+        Exclusive breastfeeding is generally recommended for the first six
+        months. Around six months, complementary foods can begin alongside milk.
+        Breastfeeding can continue to age two or beyond if you and your child
+        wish. There’s no required stopping age.
       </p>
-      <p>
-        Wash hands, produce and utensils. Check every label and possible
-        cross-contact. Start with one new ingredient at a time. Use combinations
-        only after each ingredient is familiar. Keep honey out before 12 months.
-        Skip added salt and sugar.
-      </p>
-      <p>
-        Stay with your child throughout, seated upright. Check temperature and
-        texture before serving. Avoid hard, round, sticky or chunky foods.
-        Follow signs of fullness and stop without pressure.
-      </p>
-      <Reference source={readiness} />
-      <Reference source={food} />
-      <Reference source={choking} />
-      <Reference
-        source={[
-          "NHS · food hygiene",
-          "https://www.nhs.uk/baby/weaning-and-feeding/childrens-food-safety-and-hygiene/",
-        ]}
-      />
+      <Reference source={infantFeeding} />
+      <Reference source={indiaFeeding} />
+      {feedingTopics.map(([topic, body, ...sources], index) => (
+        <details key={topic} open={index === (age < 6 ? 1 : age < 12 ? 0 : 6)}>
+          <summary>{topic}</summary>
+          <p>{body}</p>
+          {sources.map((source) => (
+            <Reference key={source[1]} source={source} />
+          ))}
+        </details>
+      ))}
     </div>
   );
 }
@@ -514,6 +578,7 @@ function Planner({ day, setDay, p, open }) {
           </button>
         )}
       </div>
+      <FlexibleFeeds ctx={p} day={day} />
       {meals.map((item) => {
         const logged = p.records.find(
           (r) => r.kind === "feed" && has(r, day) && r.title === item.title,
@@ -549,9 +614,12 @@ function Planner({ day, setDay, p, open }) {
       })}
       {!meals.length && (
         <p className="muted">
-          {!p.state.recipes?.length
-            ? "No recipes are available from the library right now. Your feeding history is still here."
-            : "No matching ideas. This planner covers ages 6–12 months. We pause suggestions for restrictions or allergies we can’t interpret. Please discuss suitable options with your paediatrician."}
+          {monthsOld(p.child.dob, day) < 6 ||
+          monthsOld(p.child.dob, p.today) < 6
+            ? "The solids planner starts around six months. See Feeding Basics for readiness signs."
+            : !p.state.recipes?.length
+              ? "No recipes are available from the library right now. Your feeding history is still here."
+              : "No matching ideas. This planner covers ages 6–12 months. We pause suggestions for restrictions or allergies we can’t interpret. Please discuss suitable options with your paediatrician."}
         </p>
       )}
       {meals.length > 0 && (
@@ -559,8 +627,8 @@ function Planner({ day, setDay, p, open }) {
           {meals.some((x) => !x.published)
             ? "Sample ideas are waiting for professional review. "
             : ""}
-          Use familiar ingredients, follow hunger cues and continue usual milk
-          feeds. These are optional choices, not a complete diet.
+          These are optional ideas. They don’t set a feeding schedule or replace
+          your family’s plan.
         </p>
       )}
     </section>
@@ -1070,8 +1138,10 @@ export function Nutrition(p) {
       <Feature
         src="/bowl.webp"
         tone="honey"
-        eyebrow={list.length ? "From your pantry" : "Feeding support"}
-        title={list.length ? "What’s in my kitchen?" : "Ready for solids?"}
+        eyebrow={
+          list.length ? "From your pantry" : "Pending professional review"
+        }
+        title={list.length ? "What’s in my kitchen?" : "Feeding support"}
         text={
           list.length
             ? "See what you could make for " +
@@ -1125,7 +1195,7 @@ export function Nutrition(p) {
             <Topic
               icon={ShieldCheck}
               title="Feeding basics"
-              meta="Readiness, allergies & choking"
+              meta="7 topics · Pending professional review"
               action={() => open("safety")}
             />
           </section>
@@ -1206,7 +1276,7 @@ export function Nutrition(p) {
             {name === "kitchen" && <Kitchen {...{ p, day, open }} />}
             {name === "label" && <LabelReader p={p} />}
             {name === "diary" && <FoodDiary p={p} />}
-            {name === "safety" && <Safety />}
+            {name === "safety" && <Safety p={p} />}
           </div>
         </Modal>
       )}
