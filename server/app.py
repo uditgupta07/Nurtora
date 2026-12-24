@@ -120,7 +120,14 @@ def create_app(path=None, admin_token=None):
         response.headers["Referrer-Policy"] = (
             "same-origin" if preview else "no-referrer"
         )
-        response.headers["Permissions-Policy"] = "camera=(), geolocation=()"
+        # Only the app document can request the camera. WebAssembly runs in
+        # the isolated same-origin OCR worker, never in the hosted page.
+        camera = "self" if request.url.path in ("/", "/index.html") else ""
+        response.headers["Permissions-Policy"] = f"camera=({camera}), geolocation=()"
+        if request.url.path == "/ocr/worker.min.js":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+            )
         if not preview and request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response

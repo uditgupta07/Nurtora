@@ -22,7 +22,15 @@ The original eight editions retain the 6–12 completed month range. Thirteen In
 
 The client rechecks the profile before applying saved swaps. It ranks other eligible ideas by the proportion of ingredients saved for this child. The [ingredient dictionary](../web/ingredients.mjs) recognises selected English and Indian names and simple restrictions such as dairy-free or no wheat. Unrecognised restrictions and allergies pause suggestions. Unclassified ingredients exclude a recipe. Vegan profiles exclude dairy and egg. Egg requires an explicit non-vegetarian preference and no recorded allergy. As a conservative demo limitation, peanut and pulse exclusions suppress the whole pulse group. The dictionary cannot establish allergy safety, assess cross-contact or support clinical diets.
 
-The household budget option suppresses avocado. Grocery lists group ingredients from the chosen Monday–Sunday week. The kitchen tool matches English ingredient names and a few transliterations after user confirmation. Speech input depends on browser support and may use the browser’s provider. Food labels use local text matching only. Photos, OCR, full FSSAI label interpretation, seasonal supply, price estimates, clinical diet support and nutrient calculations are outside this preview.
+### Food label checks
+
+The checker uses [locally hosted Tesseract.js](https://github.com/naptha/tesseract.js/blob/master/docs/local-installation.md) for English text. The photo and editable text remain in the open checker. The ingredients preview uses section headings. The [matcher](../web/label.mjs) checks the full text against the active profile, including separate declarations and possible cross-contact wording. Selected Hindi terms and transliterations work with manual input. Unrecognised allergy names use literal word matches. Compare the original pack even when there are no matches. OCR errors, negations, missing declarations and unfamiliar names can lead to false alarms and missed allergens.
+
+Background references include [FSSAI labelling and display regulations](https://fssai.gov.in/docs/food-law/regulations/Comp_Labelling_Display_Version_IX_04_12_2026.pdf#page=19) and [FARE label reading guidance](https://www.foodallergy.org/sites/default/files/2024-05/FARE%20Understanding%20Food%20Labels.pdf). The dictionary and prompts await independent professional review. Scans cannot approve a recipe or change the child's allergy record.
+
+### Pantry and shopping
+
+The household budget option suppresses avocado. Grocery lists group ingredients from the chosen Monday–Sunday week. The kitchen tool matches English ingredient names and a few transliterations after user confirmation. Speech input depends on browser support and may use the browser’s provider. Full FSSAI label interpretation, seasonal supply, price estimates, clinical diet support and nutrient calculations are outside this preview.
 
 **Before public use**, require a qualified paediatric dietitian to review each version and age band. Connect the approved catalogue to server policy, gate publication by approval status and re-evaluate all saved items after edits. Test allergy aliases, regional translations, budget choices, readiness, consistency, hygiene, and recall or withdrawal of an item. Keep a named reviewer, review date and version history. No review date has been assigned.
 

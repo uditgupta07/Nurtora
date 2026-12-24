@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added on-device English label scanning from camera or image files, editable transcriptions and potential allergy matches for the active child. No new storage or upload endpoint.
+
 - Added 13 Indian family meal drafts for ages 13 months through 18 years. Pantry ranking, diet and ingredient exclusions apply across the planner and linked routines. Age ranges and meal slots travel with the recipe through professional review.
 
 - Connected the private milk preference to flexible routine and meal planner blocks with optional feeding logs. Added seven source-linked Feeding Basics topics pending professional review.

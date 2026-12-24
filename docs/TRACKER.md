@@ -78,7 +78,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Weekly grocery generation, check-off, inventory, introduction diary and food preference tracking | Implemented | Per-child shopping and taste records. No stock depletion or household procurement automation. |
 | Kitchen text input, ingredient recognition, confirmation, matching and missing ingredients | Implemented | Matches the current server catalogue after local age, diet and allergy filters. |
 | Spoken pantry input | Requires external configuration | Supported speech recognition and permission. |
-| Food label scanner and concerns | In progress | Pasted label keyword checks only. Ingredient education, camera capture, optical recognition and pantry photo confirmation remain open. |
+| Food label checker | Tested | [Synthetic browser checks](../web/tests/labels.cjs) cover English OCR from files and simulated camera frames, correction, profile matches and cleanup. Physical device testing, additional languages and professional review remain open. |
 | Recipe submission, sign-off, publication and withdrawal | Tested | Exact versions, separate approval, withdrawal, stale-link rejection and published-only configuration tested with synthetic data. |
 | Validated infant recipes, replacements, dietary restrictions and label guidance | Requires professional review | Keep examples synthetic until dietitian and pediatric review. No clinical diets or invented nutrient quantities. |
 | Ten developmental domains | Implemented | Cognitive, physical, language, emotional, social, creative, fine motor, gross motor, problem-solving and independence. |

@@ -46,6 +46,17 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_label_camera_and_worker_policy_are_scoped(self):
+        page = self.c.get("/").headers
+        self.assertEqual(page["permissions-policy"], "camera=(self), geolocation=()")
+        self.assertNotIn("wasm-unsafe-eval", page.get("content-security-policy", ""))
+        worker = self.c.get("/ocr/worker.min.js").headers
+        self.assertIn("wasm-unsafe-eval", worker["content-security-policy"])
+        self.assertIn("connect-src 'self'", worker["content-security-policy"])
+        self.assertIn(
+            "camera=()", self.c.get("/api/state").headers["permissions-policy"]
+        )
+
     def test_pending_invitation_control(self):
         self.demo()
         guest = self.client()

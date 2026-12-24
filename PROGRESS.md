@@ -4,6 +4,11 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Food label checker
+
+- Added local English OCR and editable label text with ingredient extraction, profile matching and cross-contact prompts. Only people with feeding access can open the checker. Images and corrections are temporary. Review of terms and guidance remains open.
+- Production build, dependency checks, npm audit, Python compilation and lint passed. Passed 74 Python tests with one optional skip and 29 Node tests. The [browser test](web/tests/labels.cjs) uses a synthetic label for upload and simulated camera capture. Physical camera testing remains open.
+
 ## Indian family meal planning
 
 - Added 13 sample recipes for 13 months through age 18 alongside the original eight infant editions. New age limits, preparation notes and slots enter the exact review snapshot. All examples await independent professional review.

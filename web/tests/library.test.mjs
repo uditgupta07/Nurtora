@@ -13,7 +13,7 @@ import renderer from "react-dom/server";
 const require = createRequire(import.meta.url);
 const { transformSync } = require("next/dist/build/swc");
 const components = new Set(
-  ["ui", "commercial", "library", "sleep"].map(
+  ["ui", "commercial", "library", "sleep", "label-scan"].map(
     (key) => new URL("../" + key + ".jsx", import.meta.url).href,
   ),
 );
@@ -408,4 +408,15 @@ test("Pantry aliases rank full then partial matches without overriding swaps or 
   p.child.profile.allergies = ["dal", "milk"];
   assert.ok(!lib.dayMeals(p).some((x) => ["masoor", "dahi"].includes(x.id)));
   assert.equal(routine(), "Follow your family’s plan");
+});
+
+test("Label checker follows feeding permissions", () => {
+  const p = model();
+  for (const access of [false, true]) {
+    p.canRead = (kind) => kind === "feed" && access;
+    const html = renderer.renderToStaticMarkup(
+      React.createElement(lib.Nutrition, p),
+    );
+    assert.equal(html.includes("Check a food label"), access);
+  }
 });

@@ -6,6 +6,8 @@ import {
   pantryMatch,
   bestMatch,
 } from "./ingredients.mjs";
+import LabelScan from "./label-scan.jsx";
+import { ingredientText, labelMatches } from "./label.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Apple,
@@ -889,6 +891,7 @@ function Kitchen({ p, day, open }) {
 }
 function LabelReader({ p }) {
   const [label, setLabel] = useState("");
+  const [reading, setReading] = useState(false);
   const warnings = [
     [
       /honey|शहद|shahad/i,
@@ -903,53 +906,78 @@ function LabelReader({ p }) {
       "Look for added sweeteners. Choose unsweetened food for infants.",
     ],
     [
-      /nuts?|popcorn|whole seeds|raisins?/i,
+      /\b(?:nuts?|peanuts?|groundnuts?|popcorn|whole seeds|raisins?)\b/i,
       "Whole nuts, seeds, popcorn and dried fruit can cause choking.",
     ],
     [
-      /milk|whey|casein|butter|cheese|egg|nuts?|soy|sesame|gluten|wheat|fish|prawn|shellfish|may contain/i,
+      /\b(?:milk|whey|casein|butter|cheese|eggs?|nuts?|peanuts?|groundnuts?|soy|soya|sesame|gluten|wheat|fish|prawns?|shellfish|may contain)\b/i,
       "Check the allergen and “may contain” statements with your paediatrician.",
     ],
   ].filter(([regex]) => regex.test(label));
   const allergies = allergiesOf(p.child);
+  const matches = labelMatches(label, allergies);
+  const ingredients = ingredientText(label);
   return (
     <div className="lib-details">
+      <strong>Checking for {p.child.name} · Pending professional review</strong>
       <p>
-        Paste ingredient and allergen text. This local keyword check misses
-        synonyms, languages and undeclared ingredients. It can’t confirm that a
-        food is safe.
+        Use a sample label only. English photo recognition runs on this device.
+        Photos and edits are discarded when you close the checker. Scanning
+        replaces the text below.
       </p>
-      <textarea
-        aria-label="Ingredient label"
-        placeholder="Paste the full label here…"
-        maxLength={4000}
-        rows={4}
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-      {allergies.length > 0 && (
-        <p className="lib-note">
-          Recorded allergies to check manually · {allergies.join(", ")}
+      <LabelScan onText={setLabel} onReading={setReading} />
+      <label className="field">
+        Check and correct the full label
+        <textarea
+          maxLength={12000}
+          aria-label="Ingredient label"
+          placeholder="Paste ingredients and allergen statements here…"
+          rows={5}
+          disabled={reading}
+          spellCheck={false}
+          autoComplete="off"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+      </label>
+      {ingredients && (
+        <p>
+          <strong>Ingredients found</strong>
+          <br />
+          {ingredients}
         </p>
       )}
+      <p className="lib-note">
+        {allergies.length
+          ? "Recorded allergies to check manually · " + allergies.join(", ")
+          : "No allergies recorded. Profile matching is unavailable."}
+      </p>
       <div aria-live="polite">
-        {allergies
-          .filter((x) => normal(label).includes(x))
-          .map((x) => (
-            <p key={x}>
-              <strong>Allergy keyword found · {x}</strong>
-            </p>
-          ))}
+        {matches.map(({ allergy, found, trace }) => (
+          <p key={JSON.stringify([allergy, found, trace])}>
+            <strong>Potential match · {allergy}</strong>
+            <br />
+            {trace ? "Possible cross-contact" : "Label mentions"} “{found}”
+          </p>
+        ))}
+        {label.trim() && allergies.length > 0 && !matches.length && (
+          <p>No profile keywords detected. This does not rule out allergens.</p>
+        )}
+        <p>
+          Recognition and keyword checks can miss ingredients, languages and
+          cross-contact warnings. Verify the entire package. This checker cannot
+          confirm safety.
+        </p>
         {warnings.map(([, text]) => (
           <p key={text}>{text}</p>
         ))}
-        {label.trim() && !warnings.length && (
-          <p>
-            Check the entire package, including cross-contact warnings, and ask
-            your paediatrician if unsure.
-          </p>
-        )}
       </div>
+      <Reference
+        source={[
+          "FSSAI · Labelling and Display",
+          "https://fssai.gov.in/docs/food-law/regulations/Comp_Labelling_Display_Version_IX_04_12_2026.pdf#page=19",
+        ]}
+      />
       <Reference
         source={[
           "CDC · foods to avoid",
@@ -1127,13 +1155,15 @@ export function Nutrition(p) {
               meta="Track foods and preferences"
               action={() => open("diary")}
             />
-            <Topic
-              icon={Search}
-              tone="lilac"
-              title="Check a food label"
-              meta="Look up ingredients in label text"
-              action={() => open("label")}
-            />
+            {p.canRead?.("feed") !== false && (
+              <Topic
+                icon={Search}
+                tone="lilac"
+                title="Check a food label"
+                meta="Scan, upload or type ingredients"
+                action={() => open("label")}
+              />
+            )}
           </section>
           <section className="panel">
             <Topic
@@ -1218,7 +1248,12 @@ export function Nutrition(p) {
             )}
             {name === "groceries" && <Groceries {...{ p, day }} />}
             {name === "kitchen" && <Kitchen {...{ p, day, open }} />}
-            {name === "label" && <LabelReader p={p} />}
+            {name === "label" &&
+              (p.canRead?.("feed") !== false ? (
+                <LabelReader key={p.child.id} p={p} />
+              ) : (
+                <p>Feeding access is required.</p>
+              ))}
             {name === "diary" && <FoodDiary p={p} />}
             {name === "safety" && <Safety p={p} />}
           </div>
