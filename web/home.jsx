@@ -211,15 +211,10 @@ export function Home(ctx) {
         (m) =>
           m.slot === (hour < 10 ? "Breakfast" : hour < 15 ? "Lunch" : "Dinner"),
       ) || meals[0];
-  const upcoming = records
-    .filter(
-      (r) =>
-        ["reminder", "appointment", "booking"].includes(r.kind) &&
-        !r.data.done &&
-        r.at.slice(0, 10) >= today,
-    )
-    .reverse()
-    .slice(0, 3);
+  const upcoming = [
+    ...ctx.reminders.due.filter((r) => r.kind !== "task"),
+    ...ctx.reminders.upcoming,
+  ].slice(0, 3);
   const tips = [
     "Pause after a sound or a look. Give " +
       child.name +
@@ -421,7 +416,7 @@ export function Home(ctx) {
         {ctx.canRead("task") && (
           <section className="panel">
             <div className="between">
-              <h2>Coming up</h2>
+              <h2>Reminders & visits</h2>
               <button className="link" onClick={() => go("Calendar")}>
                 Calendar <ChevronRight size={16} />
               </button>

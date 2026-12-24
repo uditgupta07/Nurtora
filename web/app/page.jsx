@@ -27,6 +27,8 @@ import {
   LogIn,
 } from "lucide-react";
 import { api, ageLabel, monthsOld, now, dateLabel } from "../model.mjs";
+import { remindersFor } from "../reminders.mjs";
+import { ReminderNotice } from "../ReminderNotice";
 import { canSee, canEdit, sharingLabel } from "../permissions.mjs";
 import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
@@ -114,7 +116,6 @@ function Frame({ ctx, children }) {
     go,
     modal,
     open,
-    records,
     close,
   } = ctx;
   useEffect(() => {
@@ -126,12 +127,8 @@ function Frame({ ctx, children }) {
       document.title = "Nurtora • Growing together";
     };
   }, [ctx.page, ctx.nonce, child.id]);
-  const unread = records.some(
-    (r) =>
-      ["reminder", "appointment", "booking"].includes(r.kind) &&
-      !r.data.done &&
-      r.at.slice(0, 10) >= today,
-  );
+  const { due, upcoming } = ctx.reminders;
+  const unread = due.length || upcoming.length;
   return (
     <div className="shell">
       <a
@@ -212,13 +209,19 @@ function Frame({ ctx, children }) {
             <button
               aria-label="Notifications"
               aria-description={
-                unread ? "Upcoming reminders or visits" : undefined
+                due.length
+                  ? due.length === 1
+                    ? "1 item due"
+                    : due.length + " items due"
+                  : unread
+                    ? "Upcoming reminders or visits"
+                    : undefined
               }
               className="iconBtn bell"
               onClick={() => go("Notifications")}
             >
               <Bell size={21} />
-              {unread && <i />}
+              {!!unread && <i />}
             </button>
             <button
               className="childSwitch row"
@@ -340,7 +343,9 @@ export default function App() {
     [active, select] = useState(null),
     [offline, setOffline] = useState(false);
   const [route, routeTo] = useState({ page: "Home", nonce: 0 }),
-    [today, setToday] = useState(() => now().slice(0, 10));
+    [minute, setMinute] = useState(() => now());
+  const today = minute.slice(0, 10);
+  const [current, setCurrent] = useState(false);
   const timer = useRef(),
     init = useRef(false),
     generation = useRef(0),
@@ -466,6 +471,7 @@ export default function App() {
     }
     function monitor() {
       setOffline(!navigator.onLine);
+      if (!navigator.onLine) setCurrent(false);
     }
     monitor();
     back();
@@ -482,15 +488,24 @@ export default function App() {
     if (!state) return;
     let latestRefresh = 0;
     async function refresh() {
-      if (document.hidden || generation.current % 2) return;
+      if (document.hidden || !navigator.onLine) {
+        ++latestRefresh;
+        setCurrent(false);
+        return;
+      }
+      if (generation.current % 2) return;
       const request = ++latestRefresh;
       const version = generation.current;
-      setToday(now().slice(0, 10));
+
       try {
         const r = await api("state");
         if (request === latestRefresh && version === generation.current) {
           if (sharingChanged(state, r)) location.reload();
-          else if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
+          else {
+            setMinute(now());
+            setCurrent(true);
+            if (JSON.stringify(r) !== JSON.stringify(state)) setState(r);
+          }
         }
       } catch (e) {
         if (
@@ -502,10 +517,12 @@ export default function App() {
       }
     }
     const t = setInterval(refresh, 30000);
+    window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       ++latestRefresh;
       clearInterval(t);
+      window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [state]);
@@ -517,6 +534,10 @@ export default function App() {
     )
       open(null);
   }, [state, modal]);
+  useEffect(() => {
+    if (state) setMinute(now());
+    setCurrent(!!state && !document.hidden && navigator.onLine);
+  }, [state]);
   const hosted = state?.hosted;
   const ready = !!state;
   useEffect(() => {
@@ -605,6 +626,7 @@ export default function App() {
   if (child) {
     ctx.timer = state.timers?.find((t) => t.childId === child.id);
     ctx.records = resolveMeals(ctx, dayMeals);
+    ctx.reminders = remindersFor(ctx, minute);
     ctx.plan = (day, rows) => {
       if (!editable("task")) {
         toast("Your family has limited access to the shared schedule.");
@@ -617,6 +639,8 @@ export default function App() {
       });
     };
   }
+  const scope =
+    child && `nurtora.due.${state.user.id}.${state.family.id}.${child.id}`;
   const Screen = pages[route.page] || Home;
   return (
     <>
@@ -670,6 +694,9 @@ export default function App() {
                 private.
               </span>
             </div>
+          )}
+          {current && !offline && (
+            <ReminderNotice key={scope} storageKey={scope} ctx={ctx} />
           )}
           <Screen {...ctx} />
         </Frame>

@@ -4,6 +4,13 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## In-app reminders
+
+- Home and the bell previously dropped overdue reminders at midnight while Notifications retained them. Routine tasks had no due notice. A synthetic browser regression reproduced the missing notice after reload.
+- One grouped notice uses the selected child's visible records and India time. Due tasks are for the current caregiver or anyone. Open tasks and reminders carry over, while visits age out at midnight. Viewing from the notice or dismissing it remembers record IDs and scheduled times per user, family and child in browser storage. Completion still uses the shared revision-checked write.
+- Delivery depends on a successful state refresh while open, normally every 30 seconds or on return and reconnection. Clearing browser storage can bring back notices. No background delivery or external push.
+- Passed 16 Node tests, 68 Python tests with one optional skip, production build, dependency and compilation checks, and the reminder, family, health, usability and main Chromium suites on synthetic data.
+
 ## Pillow dependency remediation
 
 - Private main now includes all three previously pending commits, ending at `67d288b`. [Actions run 51143041349](https://github.com/uditgupta07/Nurtora/actions/runs/51143041349) passed the Docker and application job and failed the Python dependency audit on [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). Pillow 13.0.0 was the latest available release with no published patch.
@@ -120,6 +127,6 @@ The starting tree contained the app source, a compiled web export and early test
 
 For Nora, benchmark age-appropriate retrieval and safe abstention on independently labelled multilingual examples. Live quality, link and claim verification, production monitoring and professional approval remain open. Keep external calls disabled.
 
-After private synchronization, trace in-app reminder delivery across reloads, child switches, access changes and completion. Reproduce missed or duplicate alerts with synthetic tests before changing delivery logic. Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
+Keep manual check-up dates until a qualified professional has validated a versioned Indian schedule, catch-up rules and region-specific exceptions. Clinical growth interpretation and the exact recipe editions still need independent professional review. Before a real pilot, complete managed document storage and recovery, confirm staff identities, test offline recalls and verify Google and SMTP with authorised credentials.
 
 See [security review](docs/SECURITY.md), [deployment and costs](docs/DEPLOYMENT.md) and [AI evaluation](docs/AI-SAFETY.md).

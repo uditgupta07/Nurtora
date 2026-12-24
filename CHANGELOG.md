@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Grouped due reminders and assigned or unassigned routine tasks for the selected child. Overdue items survive midnight and dismissal syncs across tabs in the same browser.
+
 - Removed Pillow from the document converter and test fixtures in response to CVE-2026-137940. Reused PDFium with OpenCV headless for flattened copies.
 
 - Added versioned Nora passages and citations, narrower child context and a disabled-by-default Gemini adapter. Optional embeddings rank public games only. Local deterministic safety and responses remain available without an SDK or credentials.

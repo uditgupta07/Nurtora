@@ -405,14 +405,7 @@ export function Calendar(ctx) {
   );
 }
 export function Notifications(ctx) {
-  const reminders = ctx.records
-    .filter(
-      (r) =>
-        ["reminder", "appointment", "booking"].includes(r.kind) &&
-        !r.data.done &&
-        (r.kind === "reminder" || r.at.slice(0, 10) >= ctx.today),
-    )
-    .reverse();
+  const { due, upcoming } = ctx.reminders;
   return (
     <>
       <Head
@@ -424,12 +417,20 @@ export function Notifications(ctx) {
         )}
       </Head>
       <section className="panel">
-        <h2>Reminders & visits</h2>
+        {due.length > 0 && (
+          <>
+            <h2>Due now & overdue</h2>
+            <List ctx={ctx} items={due} />
+          </>
+        )}
+        <h2>Upcoming reminders & visits</h2>
         <List
           ctx={ctx}
-          items={reminders}
+          items={upcoming}
           empty={
-            !ctx.canRead("reminder") ? (
+            due.length ? (
+              "Nothing else scheduled."
+            ) : !ctx.canRead("reminder") ? (
               "Your family hasn’t shared reminders with you."
             ) : (
               <div className="emptyArt">
