@@ -115,7 +115,9 @@ function Editor({ ctx, day, mode, close }) {
     {
       ...ctx,
       records: [
-        ...ctx.records.filter((r) => r.kind === "plan"),
+        ...ctx.records.filter(
+          (r) => r.kind === "plan" || r.kind === "inventory",
+        ),
         ...sorted.map((row) => ({
           id: row.key,
           at: day + "T" + row.time,

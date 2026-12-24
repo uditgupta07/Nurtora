@@ -1,3 +1,4 @@
+import { identifyIngredients, ingredientFilter } from "../ingredients.mjs";
 import { milkBlocks } from "../feeding.mjs";
 import { resolveMeals, planItems, suggest } from "../planning.mjs";
 import { createRequire, registerHooks } from "node:module";
@@ -46,7 +47,7 @@ function model(months = 8, prefs = {}, settings = {}) {
   const child = {
     id: "A",
     name: "Mira",
-    dob: "2026-04-20",
+    dob: new Date(Date.UTC(2026, 11 - months, 20)).toISOString().slice(0, 10),
     profile: { diet: "Vegetarian", interests: "Music and peekaboo", ...prefs },
   };
   const records = [];
@@ -265,7 +266,7 @@ test("Milk preferences stay flexible across ages, including beyond two years", (
       );
       assert.equal(html.includes("Log breastfeed"), breast);
       assert.equal(html.includes("Log formula"), formula);
-      const solids = months >= 6 && months <= 12;
+      const solids = months >= 6 && months <= 227;
       assert.equal(lib.dayMeals(p).length > 0, solids);
       const items = suggest(p, p.today, [], { start: "08:00", end: "20:00" });
       assert.equal(
@@ -308,4 +309,103 @@ test("Feeding Basics uses profile age, always labels review status and links eac
       topics.find((t) => t.startsWith("<details open")).includes(topic),
     );
   }
+});
+
+test("Family plans cover older profiles and respect both dates of an edition", () => {
+  for (const months of [13, 23, 35, 36, 71, 72, 143, 144, 227]) {
+    const p = model(months, { diet: "Vegan" });
+    const ideas = lib.dayMeals(p);
+    assert.deepEqual(
+      ideas.map((x) => x.slot),
+      ["Breakfast", "Lunch", "Dinner"],
+    );
+    assert.equal(new Set(ideas.map((x) => x.id)).size, 3);
+    assert.ok(
+      ideas.every((x) => x.minMonths <= months && months <= x.maxMonths),
+    );
+  }
+  assert.deepEqual(lib.dayMeals(model(228)), []);
+  const p = model(35);
+  assert.equal(lib.dayMeals(p)[0].id, "ragi");
+  assert.ok(
+    lib
+      .dayMeals(p, "2027-01-20")
+      .every((x) => x.minMonths <= 35 && x.maxMonths >= 36),
+  );
+  assert.deepEqual(lib.dayMeals(model(13), "2026-12-19"), []);
+});
+test("Every ingredient is classified and family exclusions apply to pinned recipes", () => {
+  const p = model(80, { diet: "Non-vegetarian" });
+  const ingredients = p.state.recipes.flatMap((x) => x.ingredients);
+  assert.ok(ingredients.every(ingredientFilter("non-vegetarian", [], [])));
+  assert.equal(ingredientFilter("vegan", [], [])("Unknown flour"), false);
+  const pin = {
+    kind: "plan",
+    data: { slot: "Lunch", day: p.today, recipeVersion: "v1" },
+  };
+  p.records.push(pin);
+  for (const [id, changes] of [
+    ["paneer", { diet: "Vegan" }],
+    ["egg-rice", { diet: "Vegetarian" }],
+    ["egg-rice", { allergies: ["anda"] }],
+    ["dahi", { allergies: ["paneer"] }],
+    ["poha", { allergies: ["chawal"] }],
+    ["chilla", { allergies: ["peanut"] }],
+    ["dalia", { restrictions: "gluten-free" }],
+    ["upma", { allergies: ["wheat"] }],
+    ["paneer", { restrictions: "no dairy" }],
+  ]) {
+    p.child.profile = { diet: "Non-vegetarian" };
+    pin.data.recipe = id;
+    assert.equal(lib.dayMeals(p).find((x) => x.slot === "Lunch").id, id);
+    Object.assign(p.child.profile, changes);
+    assert.ok(!lib.dayMeals(p).some((x) => x.id === id), id);
+  }
+  p.child.profile.restrictions = "special diet";
+  assert.deepEqual(lib.dayMeals(p), []);
+});
+test("Pantry aliases rank full then partial matches without overriding swaps or publication", () => {
+  const p = model(40);
+  const stock = identifyIngredients("chawal, dahi, gajar", [
+    "Rice",
+    "Pasteurised curd",
+    "Carrot",
+    "Poha",
+  ]);
+  assert.equal(stock.length, 3);
+  assert.deepEqual(identifyIngredients("flattened rice", ["Rice", "Poha"]), [
+    "Poha",
+  ]);
+  p.records.push(
+    { kind: "inventory", data: { items: stock } },
+    {
+      kind: "task",
+      at: p.today + "T13:00",
+      data: { icon: "feed", mealSlot: "Lunch" },
+    },
+  );
+  const lunch = () => lib.dayMeals(p).find((x) => x.slot === "Lunch");
+  assert.equal(lunch().id, "dahi");
+  assert.deepEqual(lunch().missing, []);
+  const routine = () =>
+    resolveMeals(p, lib.dayMeals, lib.dayPlay).find((x) => x.kind === "task")
+      .data.subtitle;
+  assert.equal(routine(), "Follow your family’s plan");
+  p.state.recipes.find((x) => x.id === "dahi").published = true;
+  assert.equal(routine(), "Carrot dahi rice · Published");
+  stock.pop();
+  assert.deepEqual(lunch().missing, ["Carrot"]);
+  p.records.push({
+    kind: "plan",
+    data: {
+      day: p.today,
+      slot: "Lunch",
+      recipe: "masoor",
+      recipeVersion: "v1",
+    },
+  });
+  assert.equal(lunch().id, "masoor");
+  p.child.profile.allergies = ["dal", "milk"];
+  assert.ok(!lib.dayMeals(p).some((x) => ["masoor", "dahi"].includes(x.id)));
+  assert.equal(routine(), "Follow your family’s plan");
 });

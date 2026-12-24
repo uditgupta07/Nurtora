@@ -1,13 +1,13 @@
 # Recipe review and withdrawal
 
-The local build includes eight unreviewed examples for fictional profiles. The release controls were tested with a temporary reviewer identity and disposable storage. **No professional has signed off on the included recipes.** A configured token alone cannot establish anyone’s qualifications.
+The local build includes 21 unreviewed examples for fictional profiles. The release controls were tested with a temporary reviewer identity and disposable storage. **No professional has signed off on the included recipes.** A configured token alone cannot establish anyone’s qualifications.
 
 ## What families can see
 
 | Status | Planner behaviour |
 | --- | --- |
 | Unsubmitted sample | Visible in demo mode when the sample switch is on. Labelled as a sample. |
-| Pending, needs revision, rejected or changed | Unavailable. This includes changes to the ingredients, preparation, source, shared caution or audience. |
+| Pending, needs revision, rejected or changed | Unavailable. This includes changes to the ingredients, preparation, source, caution, age bounds, meal slots or audience. |
 | Approved | Held for an explicit operator release. |
 | Published | The exact matching edition is available, subject to the existing profile and date filters. Its detail page shows the recorded review date. |
 | Withdrawn | Unavailable even with samples enabled. A fresh submission, independent approval and operator action are required for a new release. |

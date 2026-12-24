@@ -338,6 +338,14 @@ def submit_recipe(key: str, payload: Submission, req: Request):
         body = "\n\n".join(
             [
                 str(recipe["minutes"]) + " min",
+                *(
+                    [
+                        f"{recipe['minMonths']} to {recipe['maxMonths']} completed months, "
+                        + ", ".join(recipe["slots"])
+                    ]
+                    if "slots" in recipe
+                    else []
+                ),
                 ", ".join(recipe["ingredients"]),
                 recipe["method"],
                 recipe["caution"],

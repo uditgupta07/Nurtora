@@ -122,6 +122,321 @@
         "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/scrambled-egg/"
       ],
       "method": "Use only after egg and dairy have each been tolerated. Whisk egg with a little pasteurised whole milk. Stir in a pan with unsalted vegetable oil spread until firmly cooked through with no liquid egg. Mash finely. Check every spread ingredient."
+    },
+    {
+      "id": "ragi",
+      "title": "Banana ragi porridge",
+      "minMonths": 13,
+      "maxMonths": 35,
+      "audience": "13 months to 35 months · India",
+      "slots": [
+        "Breakfast"
+      ],
+      "icon": "Banana",
+      "minutes": 15,
+      "ingredients": [
+        "Ragi flour",
+        "Banana"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Whisk ragi flour into cool water. Stir over heat until thoroughly cooked and smooth. Fold in mashed ripe banana and cool before serving.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "lauki",
+      "title": "Soft lauki moong khichdi",
+      "minMonths": 13,
+      "maxMonths": 35,
+      "audience": "13 months to 35 months · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 35,
+      "ingredients": [
+        "Rice",
+        "Split moong dal",
+        "Bottle gourd"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Wash the rice and dal. Peel, deseed and grate the gourd. Simmer everything in water until very soft. Mash together and cool.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "poha",
+      "title": "Carrot poha",
+      "minMonths": 13,
+      "maxMonths": 227,
+      "audience": "13 months to 18 years · India",
+      "slots": [
+        "Breakfast"
+      ],
+      "icon": "Carrot",
+      "minutes": 20,
+      "ingredients": [
+        "Poha",
+        "Carrot",
+        "Sunflower oil"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Rinse and soften the rice flakes. Cook finely grated carrot in oil with a splash of water until tender. Stir in the poha and steam until soft. Break up clumps.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "upma",
+      "title": "Palak suji upma",
+      "minMonths": 13,
+      "maxMonths": 227,
+      "audience": "13 months to 18 years · India",
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "icon": "Leaf",
+      "minutes": 20,
+      "ingredients": [
+        "Wheat semolina",
+        "Spinach",
+        "Sunflower oil"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Wash and finely chop spinach. Cook in oil until soft. Add water, bring to a simmer and stir in semolina gradually. Cook thoroughly, stirring to keep it smooth.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "dahi",
+      "title": "Carrot dahi rice",
+      "minMonths": 13,
+      "maxMonths": 227,
+      "audience": "13 months to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "Carrot",
+      "minutes": 30,
+      "ingredients": [
+        "Rice",
+        "Pasteurised curd",
+        "Carrot"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Cook rice and finely grated carrot in water until soft. Mash lightly, cool promptly, stir in fresh chilled curd and serve immediately.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "masoor",
+      "title": "Tomato masoor dal with rice",
+      "minMonths": 13,
+      "maxMonths": 227,
+      "audience": "13 months to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 35,
+      "ingredients": [
+        "Red lentils",
+        "Tomato",
+        "Rice"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Rinse the lentils and rice separately. Simmer lentils with peeled, finely chopped tomato until tender and mash. Serve over freshly cooked soft rice.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "dalia",
+      "title": "Vegetable dalia",
+      "minMonths": 13,
+      "maxMonths": 227,
+      "audience": "13 months to 18 years · India",
+      "slots": [
+        "Breakfast",
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Broken wheat",
+        "Carrot",
+        "Bottle gourd"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Peel and grate the carrot and deseeded bottle gourd. Simmer with broken wheat in water until very tender, stirring to prevent lumps.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "chilla",
+      "title": "Palak besan chilla",
+      "minMonths": 36,
+      "maxMonths": 227,
+      "audience": "3 years to 18 years · India",
+      "slots": [
+        "Breakfast",
+        "Lunch"
+      ],
+      "icon": "Leaf",
+      "minutes": 25,
+      "ingredients": [
+        "Gram flour",
+        "Spinach",
+        "Sunflower oil"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Whisk gram flour and water into a smooth batter. Mix in washed, finely chopped spinach. Spread thinly on an oiled pan and cook both sides through. Cut into soft strips.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "paneer",
+      "title": "Paneer bhurji with rice",
+      "minMonths": 36,
+      "maxMonths": 227,
+      "audience": "3 years to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Pasteurised paneer",
+        "Tomato",
+        "Rice",
+        "Sunflower oil"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Cook chopped tomato in oil until soft. Crumble paneer finely into the pan and heat through. Mix with freshly cooked rice.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "egg-rice",
+      "title": "Egg and palak rice",
+      "minMonths": 36,
+      "maxMonths": 227,
+      "audience": "3 years to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "Egg",
+      "minutes": 30,
+      "ingredients": [
+        "Egg",
+        "Spinach",
+        "Rice",
+        "Sunflower oil"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Cook washed, chopped spinach in oil. Add beaten egg and stir until completely firm. Fold through freshly cooked rice and heat through.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+    },
+    {
+      "id": "pulao",
+      "title": "Gajar matar pulao",
+      "minMonths": 72,
+      "maxMonths": 227,
+      "audience": "6 years to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "Carrot",
+      "minutes": 30,
+      "ingredients": [
+        "Rice",
+        "Carrot",
+        "Green peas",
+        "Sunflower oil"
+      ],
+      "source": [
+        "PM POSHAN · Bihar school menu (background)",
+        "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
+      ],
+      "method": "Soften diced carrot in oil. Add rinsed rice, peas and water. Cover and cook until tender. Lightly crush peas before serving.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
+    },
+    {
+      "id": "dal-palak",
+      "title": "Dal palak chawal",
+      "minMonths": 72,
+      "maxMonths": 227,
+      "audience": "6 years to 18 years · India",
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "Leaf",
+      "minutes": 40,
+      "ingredients": [
+        "Toor dal",
+        "Spinach",
+        "Tomato",
+        "Rice"
+      ],
+      "source": [
+        "PM POSHAN · Bihar school menu (background)",
+        "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
+      ],
+      "method": "Simmer rinsed toor dal until soft. Stir in washed, chopped spinach and tomato and cook until tender. Serve with freshly cooked rice.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
+    },
+    {
+      "id": "besan-roll",
+      "title": "Paneer and carrot chilla rolls",
+      "minMonths": 144,
+      "maxMonths": 227,
+      "audience": "12 years to 18 years · India",
+      "slots": [
+        "Breakfast",
+        "Lunch"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Gram flour",
+        "Pasteurised paneer",
+        "Carrot",
+        "Sunflower oil"
+      ],
+      "source": [
+        "PM POSHAN · Bihar school menu (background)",
+        "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
+      ],
+      "method": "Mix gram flour and water into a batter. Cook thin pancakes on both sides in an oiled pan until cooked through. Cook grated carrot and crumbled paneer until hot and roll inside.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
     }
   ]
 }

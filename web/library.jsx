@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  ingredientFilter,
+  identifyIngredients,
+  pantryMatch,
+  bestMatch,
+} from "./ingredients.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Apple,
@@ -236,59 +242,6 @@ function recipeLabel(recipe) {
 }
 
 // Unknown restrictions must not be silently treated as a successful allergen screen.
-const avoids = {
-  rice: ["rice", "chawal"],
-  carrot: ["carrot", "carrots", "gajar"],
-  banana: ["banana", "bananas", "kela"],
-  apple: ["apple", "apples", "seb"],
-  papaya: ["papaya", "papita"],
-  avocado: ["avocado", "avocados"],
-  spinach: ["spinach", "palak"],
-  "sweet potato": ["sweet potato", "sweet potatoes", "potato", "shakarkandi"],
-  dal: [
-    "lentils",
-    "dal",
-    "daal",
-    "dals",
-    "lentil",
-    "pulses",
-    "legumes",
-    "legume",
-    "toor",
-    "arhar",
-    "moong",
-    "mung",
-    "toor dal",
-    "moong dal",
-    "peas",
-    "beans",
-    "peanut",
-    "peanuts",
-    "groundnut",
-  ],
-  oil: ["oil", "sunflower", "sunflower oil", "seeds", "seed"],
-  // No other examples contain these ingredients. Spread labels can vary.
-  spread: [
-    "dairy",
-    "milk",
-    "lactose",
-    "egg",
-    "eggs",
-    "soy",
-    "soya",
-    "tree nuts",
-    "nuts",
-    "nut",
-    "cashew",
-    "almond",
-    "sesame",
-    "wheat",
-    "gluten",
-    "fish",
-    "shellfish",
-    "mustard",
-  ],
-};
 const ignore = [
   "none",
   "no known allergies",
@@ -299,29 +252,26 @@ const ignore = [
 ];
 const allergiesOf = (child) =>
   tokens(child?.profile?.allergies).filter((a) => !ignore.includes(a));
-function safeList({ child, months, state }, iso) {
+function safeList({ child, months, state, records, today }, iso) {
   const profile = child?.profile || {};
-  const dob = child?.dob;
-  const age = dob && iso ? monthsOld(dob, iso) : months;
-  if (!(age >= 6 && age <= 12 && months >= 6 && months <= 12)) return [];
-  if (tokens(profile.restrictions).some((key) => !ignore.includes(key)))
-    return [];
-  const allergies = allergiesOf(child);
-  const excluded = allergies.map((term) =>
-    Object.keys(avoids).find((group) => avoids[group].includes(term)),
+  const age = child?.dob && iso ? monthsOld(child.dob, iso) : months;
+  const current = child?.dob && today ? monthsOld(child.dob, today) : months;
+  const allows = ingredientFilter(
+    normal(profile.diet),
+    allergiesOf(child),
+    tokens(profile.restrictions).filter((x) => !ignore.includes(x)),
   );
-  if (excluded.some((item) => !item)) return [];
+  const stock = records.find((r) => r.kind === "inventory")?.data.items;
   return (state?.recipes ?? [])
     .map((item, i) => ({
-      ...item,
+      ...pantryMatch(item, Array.isArray(stock) ? stock : []),
       icon: recipeIcons[item.icon] || CookingPot,
       tone: colors[i % colors.length],
     }))
     .filter((item) => {
-      if (
-        item.id === "egg" &&
-        (normal(profile.diet) !== "non-vegetarian" || allergies.length)
-      )
+      // Legacy editions retain their original infant audience and version.
+      const { minMonths = 6, maxMonths = 12 } = item;
+      if (![age, current].every((m) => m >= minMonths && m <= maxMonths))
         return false;
       if (
         item.id === "avocado" &&
@@ -330,8 +280,9 @@ function safeList({ child, months, state }, iso) {
         )
       )
         return false;
-      return !excluded.some((key) => normal(item.ingredients).includes(key));
-    });
+      return item.ingredients.every(allows);
+    })
+    .sort(bestMatch);
 }
 const savedPlan = (records, day, slot) =>
   records.find(
@@ -349,6 +300,11 @@ export function dayMeals(p, day = p.today) {
   ];
   const selected = [];
   const slots = ["Breakfast", "Lunch", "Dinner"];
+  slots.forEach((slot, i) =>
+    groups[i].push(
+      ...list.filter((x) => x.slots?.includes(slot)).map((x) => x.id),
+    ),
+  );
   const savedRows = slots.map((slot) => savedPlan(p.records, day, slot));
   for (const [i, slot] of slots.entries()) {
     const saved = savedRows[i];
@@ -363,12 +319,15 @@ export function dayMeals(p, day = p.today) {
     );
     const ranked = choices
       .slice(index % Math.max(1, choices.length))
-      .concat(choices.slice(0, index % Math.max(1, choices.length)));
+      .concat(choices.slice(0, index % Math.max(1, choices.length)))
+      .sort(bestMatch);
     const pick =
       pin ||
       ranked.find((x) => available.includes(x)) ||
       available.find(
-        (x) => !groups.slice(i + 1).some((group) => group.includes(x.id)),
+        (x) =>
+          !x.slots &&
+          !groups.slice(i + 1).some((group) => group.includes(x.id)),
       );
     if (pick) selected.push({ ...pick, slot });
   }
@@ -594,6 +553,11 @@ function Planner({ day, setDay, p, open }) {
               " · " +
               item.minutes +
               " min" +
+              (item.coverage === 1
+                ? " · In kitchen"
+                : item.coverage > 0
+                  ? " · Also need " + item.missing.join(", ")
+                  : "") +
               (logged ? " · Logged" : "") +
               (item.published ? " · Published" : " · Sample")
             }
@@ -619,7 +583,7 @@ function Planner({ day, setDay, p, open }) {
             ? "The solids planner starts around six months. See Feeding Basics for readiness signs."
             : !p.state.recipes?.length
               ? "No recipes are available from the library right now. Your feeding history is still here."
-              : "No matching ideas. This planner covers ages 6–12 months. We pause suggestions for restrictions or allergies we can’t interpret. Please discuss suitable options with your paediatrician."}
+              : "No matching ideas. Check the selected date and profile. We pause suggestions for restrictions or allergies we can’t interpret. Please discuss suitable options with your paediatrician."}
         </p>
       )}
       {meals.length > 0 && (
@@ -627,8 +591,9 @@ function Planner({ day, setDay, p, open }) {
           {meals.some((x) => !x.published)
             ? "Sample ideas are waiting for professional review. "
             : ""}
-          These are optional ideas. They don’t set a feeding schedule or replace
-          your family’s plan.
+          Check labels and cross-contact risks. Ingredient matching cannot
+          guarantee allergy safety. These are optional ideas. They don’t set a
+          feeding schedule or replace your family’s plan.
         </p>
       )}
     </section>
@@ -665,7 +630,9 @@ function Recipe({ p, day, item, close, open }) {
   return (
     <div className="lib-details">
       <div className="lib-bar">
-        <strong>{item.minutes} min · 6–12 months</strong>
+        <strong>
+          {item.minutes} min · {item.audience}
+        </strong>
         {canWrite(p, saved) && (
           <Action className="lib-link" onClick={favorite}>
             <Heart size={18} fill={saved ? "currentColor" : "none"} />
@@ -676,8 +643,7 @@ function Recipe({ p, day, item, close, open }) {
       <p className="lib-note">
         <strong>{recipeLabel(item)}</strong>
         <br />
-        For a baby ready for solids. Check each ingredient first, including
-        allergies and cross-contact.
+        Check each ingredient first, including allergies and cross-contact.
       </p>
       <h3>Ingredients</h3>
       <p>{item.ingredients.join(" · ")}</p>
@@ -812,42 +778,19 @@ function Kitchen({ p, day, open }) {
       p.toast("Unable to use microphone");
     }
   }
-  const aliases = {
-    "Split moong dal": ["moong", "mung"],
-    "Toor dal": ["toor", "arhar"],
-    Spinach: ["palak"],
-    Rice: ["chawal"],
-    Carrot: ["gajar"],
-    Banana: ["kela"],
-    Apple: ["seb"],
-    Papaya: ["papita"],
-    "Pasteurised whole milk": ["milk"],
-  };
   function identify() {
-    const terms = " " + normal(input).replace(/[^a-z]+/g, " ") + " ";
-    setPicked(
-      available.filter((x) =>
-        [normal(x), ...(aliases[x] || [])].some(
-          (word) =>
-            terms.includes(" " + word + " ") ||
-            terms.includes(" " + word + "s "),
-        ),
-      ),
-    );
+    setPicked(identifyIngredients(input, available));
     setConfirmed(true);
   }
   const matches = list
-    .map((item) => ({
-      ...item,
-      missing: item.ingredients.filter((x) => !picked.includes(x)),
-    }))
-    .filter((r) => r.missing.length < r.ingredients.length)
-    .sort((a, b) => a.missing.length - b.missing.length);
+    .map((item) => pantryMatch(item, picked))
+    .filter((x) => x.coverage > 0)
+    .sort(bestMatch);
   return (
     <div className="lib-details">
       <p>
-        Type the ingredients you have. We’ll match them to our small,
-        age-filtered recipe library.
+        Enter ingredients, check the matches and save to prioritise them in the
+        planner. Saved swaps stay in place.
       </p>
       <textarea
         aria-label="Available ingredients"
@@ -1165,7 +1108,8 @@ export function Nutrition(p) {
                 meta={
                   list.length +
                   (list.length === 1 ? " idea" : " ideas") +
-                  " · 6–12 months"
+                  " for " +
+                  p.child.name
                 }
                 action={() => open("browse")}
               />

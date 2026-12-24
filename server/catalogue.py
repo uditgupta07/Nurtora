@@ -14,7 +14,16 @@ def read_library():
     )
     recipes = {}
     for row in source["recipes"]:
-        recipe = dict(row, audience=source["audience"], caution=source["caution"])
+        recipe = {"audience": source["audience"], "caution": source["caution"], **row}
+        if any(key in row for key in ("minMonths", "maxMonths", "slots")):
+            if not (
+                6 <= row["minMonths"] <= row["maxMonths"] <= 227
+                and row["slots"]
+                and set(row["slots"]) <= {"Breakfast", "Lunch", "Dinner"}
+                and row["audience"]
+                and row["caution"]
+            ):
+                raise ValueError("Invalid recipe age or meal slots")
         if recipe["id"] in recipes or not recipe["source"][1].startswith("https://"):
             raise ValueError("Invalid catalogue identifier or source")
         recipes[recipe["id"]] = recipe

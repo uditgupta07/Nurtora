@@ -71,7 +71,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 
 | Capability | Status | Evidence or next step |
 | --- | --- | --- |
-| Daily suggestions, week planning, month navigation, swapping, favourites and logging consumption | Implemented | [Nutrition planner](../web/library.jsx) provides a sample 6–12 month catalogue with dated selections. |
+| Daily suggestions, week planning, month navigation, swapping, favourites and logging consumption | Implemented | [Nutrition planner](../web/library.jsx) uses dated selections from 6 months through age 18. Saved ingredients rank eligible meals behind explicit swaps. |
 | Indian recipes, preparation instructions, time estimates, age checks, family-meal adaptation and education | Implemented | Includes sample meals, seven sourced Feeding Basics topics pending review and [tested milk preferences and optional logs](../web/tests/feeding.cjs). Broader regional coverage remains open. |
 | Vegetarian, non-vegetarian and vegan choices, known allergy filtering and restrictions | Implemented | Conservative dictionary and age filters. Unknown restrictions pause suggestions. No safety guarantee. |
 | Budget, seasonality and substitutions | In progress | Budget setting omits a higher-cost example. Add local pricing, seasonal availability and reviewed ingredient-level substitutions. |

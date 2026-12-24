@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added 13 Indian family meal drafts for ages 13 months through 18 years. Pantry ranking, diet and ingredient exclusions apply across the planner and linked routines. Age ranges and meal slots travel with the recipe through professional review.
+
 - Connected the private milk preference to flexible routine and meal planner blocks with optional feeding logs. Added seven source-linked Feeding Basics topics pending professional review.
 
 - Added editable suggested and custom routines on Home and Calendar. Day saves check for concurrent edits. Skips stay separate from completions. Meal links display eligible published editions only.

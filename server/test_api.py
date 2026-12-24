@@ -1632,6 +1632,32 @@ class TestWorkspace(unittest.TestCase):
                 409, c.patch(route, headers=headers, json=payload).status_code
             )
 
+    def test_family_recipe_age_and_slots_are_part_of_review(self):
+        from .catalogue import LIBRARY, version
+
+        recipes = self.demo()["recipes"]
+        recipe = next(r for r in recipes if r["id"] == "poha")
+        self.assertFalse(recipe["published"])
+        with patch.dict(os.environ, NURTORA_RECIPE_MODE="published"):
+            self.assertEqual(self.ok(self.c.get("/api/state"))["recipes"], [])
+        result = self.ok(
+            self.c.post(
+                "/api/admin/recipes/poha/submit",
+                json={"version": recipe["version"]},
+                headers=self.headers,
+            )
+        )
+        review = result["reviews"][0]
+        self.assertEqual(review["audience"], recipe["audience"])
+        self.assertIn("13 to 227 completed months", review["draft"])
+        self.assertIn("Breakfast", review["draft"])
+        self.assertIn(recipe["caution"], review["draft"])
+        for change in ({"minMonths": 12}, {"slots": ["Dinner"]}):
+            self.assertNotEqual(version(LIBRARY["poha"] | change), recipe["version"])
+        self.assertNotIn(
+            "poha", [r["id"] for r in self.ok(self.c.get("/api/state"))["recipes"]]
+        )
+
     def test_recipe_release_and_withdrawal_are_atomic(self):
         state = self.demo()
         item = state["recipes"][0]

@@ -193,7 +193,7 @@ export function suggest(ctx, day, rows, { start, end, helper, from, until }) {
     // Milk is flexible. Only a meal-planning link belongs on a timed draft.
     if (
       type === "feed" &&
-      (!(age >= 6 && age <= 12 && currentAge >= 6 && currentAge <= 12) ||
+      (!(age >= 6 && age <= 227 && currentAge >= 6 && currentAge <= 227) ||
         !ctx.canRead("feed"))
     )
       continue;
