@@ -195,6 +195,7 @@ async function run() {
     dob.setDate(1);
     dob.setMonth(dob.getMonth() - 8);
     await p.locator("[name=dob]").fill(dob.toISOString().slice(0, 10));
+    await p.locator("[name=relationship]").selectOption("Father");
     await click("Add child");
     await ready();
     await click("Use this plan");

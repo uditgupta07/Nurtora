@@ -43,13 +43,29 @@ class UserPatch(Input):
     preferences: dict | None = None
 
 
+class Measurement(Input):
+    value: float = Field(gt=0, allow_inf_nan=False)
+    unit: Literal["cm", "in", "kg", "lb"]
+    date: str
+
+
+class Relationship(Input):
+    relationship: Name
+    relationshipRevision: str | None = None
+
+
 class Child(Input):
+    relationship: Name | None = None
+    height: Measurement | None = None
+    weight: Measurement | None = None
     name: Name
     dob: str
     profile: dict = Field(default_factory=dict)
 
 
 class ChildPatch(Input):
+    relationship: Name | None = None
+    relationshipRevision: str | None = None
     revision: str | None = None
     name: Name | None = None
     dob: str | None = None
@@ -90,6 +106,7 @@ class AccessPatch(Input):
 
 
 class Join(Input):
+    relationship: Name | None = None
     code: Code
 
 
@@ -271,6 +288,109 @@ def change_user(payload: UserPatch, req: Request):
         return state(db, cookie(req))
 
 
+def check_profile(fields):
+    text = {
+        "foods",
+        "sleep",
+        "interests",
+        "stage",
+        "languages",
+        "medical",
+        "emergency",
+        "restrictions",
+        "conditions",
+        "medications",
+        "clinicianNotes",
+    }
+    for key, value in fields.items():
+        if key in text:
+            check(
+                isinstance(value, str) and len(value) <= 500,
+                "Use up to 500 characters per profile field.",
+                422,
+            )
+        elif key == "diet":
+            check(
+                value in ("", "Vegetarian", "Non-vegetarian", "Vegan"),
+                "Choose a food preference.",
+                422,
+            )
+        elif key == "feedingMethod":
+            check(
+                value
+                in (
+                    "",
+                    "Breastfeeding",
+                    "Formula",
+                    "Mixed feeding",
+                    "Solid foods",
+                    "Other",
+                ),
+                "Choose a feeding method.",
+                422,
+            )
+        elif key == "shareEmergency":
+            check(isinstance(value, bool), "Choose whether to share the contact.", 422)
+        else:
+            check(key == "allergies", "Unknown profile field.", 422)
+
+
+def save_relationship(db, user, family, child, label, expected):
+    current = db.execute(
+        "SELECT revision FROM relationships WHERE user=? AND child=?", (user, child)
+    ).fetchone()
+    check(
+        expected == (current[0] if current else "new"),
+        "Your relationship changed elsewhere. Reopen the profile.",
+        409,
+    )
+    db.execute(
+        """INSERT INTO relationships(family,user,child,label,revision) VALUES(?,?,?,?,?)
+        ON CONFLICT(user,child) DO UPDATE SET label=excluded.label,revision=excluded.revision""",
+        (family, user, child, label, uid()),
+    )
+
+
+@router.patch("/children/{id}/relationship")
+def relationship(id: str, payload: Relationship, req: Request):
+    with session(req.app.state.db) as db:
+        user, family, _ = account(db, cookie(req))
+        child_access(db, family, id, user)
+        save_relationship(
+            db, user, family, id, payload.relationship, payload.relationshipRevision
+        )
+        return state(db, cookie(req))
+
+
+def initial_growth(db, user, child, payload):
+    # A date-only entry shares the timeline with Health. Group only matching dates.
+    days = {}
+    for key, item, factors in (
+        ("kg", payload.weight, {"kg": 1, "lb": 0.45359237}),
+        ("cm", payload.height, {"cm": 1, "in": 2.54}),
+    ):
+        if item is None:
+            continue
+        check(item.unit in factors, "Check the measurement unit.", 422)
+        check(
+            valid_date(item.date) and payload.dob <= item.date <= stamp()[:10],
+            "Choose a measurement date from birth through today.",
+            422,
+        )
+        days.setdefault(item.date, {})[key] = round(
+            item.value * factors[item.unit], 2 if key == "kg" else 1
+        )
+    for day, values in days.items():
+        at = day + "T00:00"
+        title = "Growth check"
+        check_growth(db, child, at, values)
+        data = validate_record("growth", title, dict(values, dateOnly=True), at)
+        db.execute(
+            "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
+            (uid(), child, user, "growth", at, title, data),
+        )
+
+
 def store_child(db, family, id, name, dob, profile):
     today = date.fromisoformat(stamp()[:10])
     check(
@@ -280,6 +400,8 @@ def store_child(db, family, id, name, dob, profile):
         "Choose a birth date from age 0 through 18.",
         422,
     )
+    if not str(profile.get("emergency") or "").strip():
+        profile.pop("shareEmergency", None)
     allergies = profile.pop("allergies", [])
     validate_fields(profile, "profile")
     check(
@@ -305,6 +427,7 @@ def store_child(db, family, id, name, dob, profile):
         "INSERT OR IGNORE INTO allergies VALUES(?,?)",
         [(id, a.strip()) for a in allergies],
     )
+    return id
 
 
 @router.post("/children")
@@ -312,7 +435,20 @@ def new_child(payload: Child, req: Request):
     with session(req.app.state.db) as db:
         user, family, role = account(db, cookie(req))
         check(role in {"owner", "parent"})
-        store_child(db, family, None, payload.name, payload.dob, payload.profile)
+        check(
+            role == "parent"
+            or not db.execute(
+                "SELECT invite_only FROM users WHERE id=?", (user,)
+            ).fetchone()[0],
+            "Invited accounts can join an existing child profile.",
+        )
+        check_profile(payload.profile)
+        child = store_child(
+            db, family, None, payload.name, payload.dob, payload.profile
+        )
+        if payload.relationship:
+            save_relationship(db, user, family, child, payload.relationship, "new")
+        initial_growth(db, user, child, payload)
         audit(db, user, "child.added")
         return state(db, cookie(req))
 
@@ -331,12 +467,26 @@ def change_child(id: str, payload: ChildPatch, req: Request):
             "Another parent updated this profile. Reopen it before making changes.",
             409,
         )
+        check_profile(payload.profile or {})
+        if payload.relationship:
+            save_relationship(
+                db, user, family, id, payload.relationship, payload.relationshipRevision
+            )
+        if payload.dob is not None and payload.dob != child["dob"]:
+            check(
+                not db.execute(
+                    "SELECT 1 FROM records WHERE child=? AND kind='growth' AND at<?",
+                    (id, payload.dob),
+                ).fetchone(),
+                "Birth date cannot follow a saved measurement.",
+                422,
+            )
         store_child(
             db,
             family,
             id,
             payload.name or child["name"],
-            payload.dob or child["dob"],
+            payload.dob if payload.dob is not None else child["dob"],
             child["profile"] | (payload.profile or {}),
         )
         audit(db, user, "child.updated")
@@ -385,12 +535,36 @@ def remove_child(id: str, req: Request, revision: str | None = None):
         return state(db, cookie(req))
 
 
+def check_growth(db, child, at, values):
+    dob = db.execute("SELECT dob FROM children WHERE id=?", (child,)).fetchone()[0]
+    check(
+        valid_date(at, True) and at[:10] >= dob,
+        "Choose a valid date from birth onwards.",
+        422,
+    )
+    # Broad entry-error guards only. No growth assessment or percentile calculation.
+    if (date.fromisoformat(at[:10]) - date.fromisoformat(dob)).days < 366:
+        for key, maximum in (("kg", 50), ("cm", 130)):
+            if isinstance(values.get(key), (int, float)):
+                check(
+                    values[key] <= maximum,
+                    "Check the measurement and unit for this birth date.",
+                    422,
+                )
+
+
 def validate_record(kind, title, data, at):
     check(kind in KINDS, "Unknown record type.", 422)
     check(valid_date(at, True), "Use YYYY-MM-DDTHH:mm in India time.", 422)
     check(title.strip(), "Please add a title.", 422)
     validate_fields(data, "record")
-    bounds = {"kg": (0.01, 500), "cm": (1, 275), "headCm": (1, 150)}
+    bounds = {"kg": (0.1, 500), "cm": (10, 275), "headCm": (1, 150)}
+    if "dateOnly" in data:
+        check(
+            kind == "growth" and data["dateOnly"] is True and at.endswith("T00:00"),
+            "Use a date without a time for this measurement.",
+            422,
+        )
     if kind == "growth":
         check(
             any(data.get(k) not in (None, "") for k in bounds),
@@ -514,6 +688,8 @@ def new_record(payload: Record, req: Request):
         )
         at = payload.at or stamp()
         data = validate_record(payload.kind, payload.title, payload.data, at)
+        if payload.kind == "growth":
+            check_growth(db, payload.childId, at, payload.data)
         check_link(db, payload.kind, payload.data)
         record = uid()
         db.execute(
@@ -579,6 +755,8 @@ def change_record(id: str, payload: RecordPatch, req: Request):
         data = validate_record(
             row["kind"], title, {k: v for k, v in merged.items() if v is not None}, at
         )
+        if row["kind"] == "growth":
+            check_growth(db, row["child"], at, json.loads(data))
         db.execute(
             "UPDATE records SET edit_version=edit_version+1,title=?,at=?,data=? WHERE id=?",
             (title.strip(), at, data, id),
@@ -744,6 +922,17 @@ def join(payload: Join, req: Request):
             ),
         )
         db.execute("UPDATE users SET active_family=? WHERE id=?", (row["family"], user))
+        if payload.relationship:
+            for child in state(db, cookie(req))["children"]:
+                if not child["relationship"]:
+                    save_relationship(
+                        db,
+                        user,
+                        row["family"],
+                        child["id"],
+                        payload.relationship,
+                        "new",
+                    )
         audit(db, user, "invite.accepted")
         return state(db, cookie(req))
 

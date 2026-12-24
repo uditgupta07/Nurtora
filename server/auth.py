@@ -62,6 +62,7 @@ class Login(Email):
 
 
 class Register(Login):
+    inviteOnly: bool = False
     name: Name
     consent: bool
 
@@ -194,7 +195,7 @@ def demo(req: Request, response: Response):
 
 @router.post("/register")
 def register(payload: Register, req: Request, response: Response):
-    check(payload.consent, "Guardian consent is required.", 422)
+    check(payload.consent, "Adult consent is required.", 422)
     limit(req, "register", payload.email, 4)
     password = hash_password(payload.password)
     with session(req.app.state.db) as db:
@@ -204,7 +205,9 @@ def register(payload: Register, req: Request, response: Response):
         if existing:
             check(not existing["verified"], "Email already in use.", 409)
             db.execute("DELETE FROM users WHERE id=?", (existing["id"],))
-        user = new_family(db, payload.name, payload.email, password)
+        user = new_family(
+            db, payload.name, payload.email, password, invite_only=payload.inviteOnly
+        )
         if os.getenv("NURTORA_MAIL", "local") == "local":
             device = secrets.token_urlsafe(32)
             db.execute(

@@ -118,7 +118,8 @@ export function Growth({ ctx }) {
                       onClick={() => ctx.log("growth", r)}
                     >
                       <span>
-                        {day(r.at)} · {clock(r.at)}
+                        {day(r.at)} ·{" "}
+                        {r.data.dateOnly ? "Parent-reported" : clock(r.at)}
                       </span>
                       <strong>
                         {value} {unit}
@@ -564,7 +565,10 @@ export function VisitSummary({ ctx, logs }) {
   return (
     <article className="visitPrint">
       <h2>Visit summary · {day(ctx.today)}</h2>
-      <p>Born {day(ctx.child.dob)} · Family entries in India time</p>
+      <p>
+        Born {day(ctx.child.dob)} · Parent-reported profile · Family entries in
+        India time
+      </p>
       <p>
         <b>Allergies</b> · {p.allergies.join(", ") || "None recorded"}
         <br />
@@ -595,7 +599,9 @@ export function VisitSummary({ ctx, logs }) {
             {group.map((r) => (
               <div className="printEntry" key={r.id}>
                 <b>
-                  {day(r.at)} · {clock(r.at)} · {r.title}
+                  {day(r.at)} ·{" "}
+                  {r.data.dateOnly ? "Parent-reported" : clock(r.at)} ·{" "}
+                  {r.title}
                 </b>
                 {r.data.since && <p>First noticed · {r.data.since}</p>}
                 {r.data.questions && <p>Questions · {r.data.questions}</p>}

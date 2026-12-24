@@ -9,7 +9,8 @@ The application creates missing directories, turns on write-ahead logging, enabl
 | Data | Ownership, relationships and storage |
 | --- | --- |
 | users, families, members | Each user owns a workspace and may join others. The active family pointer is only a selection. Reads and writes also resolve a valid membership and inclusive expiry date. Owner deletion cascades to their family. |
-| consent_events | Versioned guardian declaration and changes to the user's optional AI preferences. Account deletion removes them. This is a self-declaration. Independent parental verification is pending. |
+| users.invite_only, relationships | Migration 015 defaults existing accounts to their original setup. Each personal label has its own revision and references a child and an active family membership. Deleting the child or membership removes the label. A label grants no access. |
+| consent_events | Versioned guardian or invited adult declaration and changes to the user's optional AI preferences. Account deletion removes them. This is a self-declaration. Independent parental verification is pending. |
 | sessions, signup_devices, challenges, invitations | Opaque session, development mailbox, short-lived verification or reset code and invitation digests. Each references the related user or family. |
 | children, allergies | One family per child. Birth date and nickname are separate columns. Optional profile attributes, including diet, live in JSON. Allergy names have a unique case-insensitive composite key per child. |
 | children.edit_version, records.edit_version | Migration 014 adds per-row counters. Existing revisions remain valid until an edit. Each successful profile or timeline PATCH advances the counter, even if an earlier value is restored. |

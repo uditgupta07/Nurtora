@@ -2,7 +2,13 @@
 
 **Nora - Local knowledge and retrieval foundation.** Synthetic data only. No real payments, consultations or professional approval. Do not enter real family or health information.
 
-Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fourteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
+
+## Signup and child onboarding
+
+- Email signup separates invited adults from guardian declarations. An invited account starts at family access. Family grants determine permissions independently of the adult's private relationship to each child. Profile and relationship edits use separate revisions.
+- Optional height and weight save atomically with the child. Health stores cm and kg by measurement date. The profile separates parent notes from parent reports of clinician confirmation. There is no verified clinical input. Emergency sharing remains opt-in.
+- Migration 015 passed a synthetic upgrade from 014 and repeat initialization with integrity and foreign-key checks. Passed 71 Python tests (one optional skip), 16 Node tests, lint, compilation, dependency checks and production build. Chromium covered minimal signup, mobile measurements, caregiver registration, profile conflicts, access and Health edits. Real consent verification and professional review remain open.
 
 ## In-app reminders
 

@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added invited adult email signup, private per-child relationship labels, optional dated measurements in Health and parent-only care details. Profile entries never establish clinician verification.
+
 - Grouped due reminders and assigned or unassigned routine tasks for the selected child. Overdue items survive midnight and dismissal syncs across tabs in the same browser.
 
 - Removed Pillow from the document converter and test fixtures in response to CVE-2026-137940. Reused PDFium with OpenCV headless for flattened copies.

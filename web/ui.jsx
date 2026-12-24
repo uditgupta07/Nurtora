@@ -245,7 +245,7 @@ export function List({ items, ctx, empty = "No entries yet.", dated = true }) {
               <b>{r.title}</b>
               <small>
                 {dated ? dateLabel(r.at) + " · " : ""}
-                {clock(r.at)} · {r.author}
+                {r.data.dateOnly ? "Parent-reported" : clock(r.at)} · {r.author}
               </small>
               {r.noteReaders && (
                 <small>
@@ -341,12 +341,14 @@ export function Entry({ ctx, entry, onClose }) {
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
   const readOnly = !ctx.canWrite(kind, r);
+  const dateOnly = kind === "growth" && d.dateOnly;
   const [noteReaders, setReaders] = useState(undefined);
   const [invalidMeasurement, warn] = useState(false);
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)),
       data = { ...d };
+    if (kind === "growth" && d.dateOnly) f.at += "T00:00";
     if (kind === "growth" && !f.kg && !f.cm && !f.headCm) {
       warn(true);
       e.currentTarget.elements.kg.focus();
@@ -422,10 +424,18 @@ export function Entry({ ctx, entry, onClose }) {
           />
           <Field
             name="at"
-            label={kind === "sleep" ? "Start time" : "Date and time"}
-            type="datetime-local"
+            label={
+              dateOnly
+                ? "Measurement date"
+                : kind === "sleep"
+                  ? "Start time"
+                  : "Date and time"
+            }
+            type={dateOnly ? "date" : "datetime-local"}
+            min={dateOnly ? ctx.child.dob : undefined}
+            max={dateOnly ? ctx.today : undefined}
             required
-            defaultValue={r?.at ?? at ?? now()}
+            defaultValue={dateOnly ? r.at.slice(0, 10) : (r?.at ?? at ?? now())}
           />
           {kind === "growth" && (
             <small>
@@ -471,7 +481,7 @@ export function Entry({ ctx, entry, onClose }) {
                   name="kg"
                   type="number"
                   step=".01"
-                  min=".01"
+                  min=".1"
                   max="500"
                   defaultValue={d.kg}
                 />
@@ -479,7 +489,7 @@ export function Entry({ ctx, entry, onClose }) {
                   label="Length / height (cm)"
                   name="cm"
                   type="number"
-                  min="1"
+                  min="10"
                   max="275"
                   step=".1"
                   defaultValue={d.cm}

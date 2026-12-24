@@ -135,7 +135,7 @@ def throttle(path, scope, key, limit, seconds):
     check(count <= limit, "Too many attempts. Please wait and try again.", 429)
 
 
-def new_family(db, name, email, password=None, demo=False):
+def new_family(db, name, email, password=None, demo=False, invite_only=False):
     user, family = uid(), uid()
     db.execute(
         """INSERT INTO users(id,email,name,password,demo,verified,created)
@@ -151,11 +151,17 @@ def new_family(db, name, email, password=None, demo=False):
         (family, "Family" if demo else "Free", instant()),
     )
     db.execute("UPDATE users SET active_family=? WHERE id=?", (family, user))
+    if invite_only:
+        db.execute("UPDATE users SET invite_only=1 WHERE id=?", (user,))
     if not demo:
         db.execute(
             """INSERT INTO consent_events(user,purpose,version,granted,created)
-                      VALUES(?,'guardian declaration','local-1',1,?)""",
-            (user, instant()),
+                      VALUES(?,?,'local-1',1,?)""",
+            (
+                user,
+                "invited adult" if invite_only else "guardian declaration",
+                instant(),
+            ),
         )
     return user
 
@@ -396,6 +402,12 @@ def state(db, cookie):
         }
         if role in {"owner", "parent"}:
             child["revision"] = child_revision(child, row["edit_version"])
+        relation = db.execute(
+            "SELECT label,revision FROM relationships WHERE user=? AND child=?",
+            (u, row["id"]),
+        ).fetchone()
+        child["relationship"] = relation["label"] if relation else ""
+        child["relationshipRevision"] = relation["revision"] if relation else "new"
         children.append(child)
 
     visible_ids = {c["id"] for c in children}
@@ -518,6 +530,7 @@ def state(db, cookie):
             "name": user["name"],
             "email": user["email"],
             "demo": bool(user["demo"]),
+            "inviteOnly": bool(user["invite_only"]),
             "revision": settings_revision(user),
             "preferences": json.loads(user["preferences"]),
         },

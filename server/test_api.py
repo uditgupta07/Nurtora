@@ -811,6 +811,168 @@ class TestWorkspace(unittest.TestCase):
                     0, db.execute("SELECT count(*) FROM " + table).fetchone()[0]
                 )
 
+    def test_onboarding_measurements_are_atomic_and_dated(self):
+        self.demo()
+        child = {"name": "Aru", "dob": "2025-01-01", "relationship": "Father"}
+        weight = {"value": 10, "unit": "lb", "date": "2025-02-01"}
+        height = {"value": 24, "unit": "in", "date": "2025-03-01"}
+        for invalid in (
+            {"weight": weight | {"value": True}},
+            {"weight": weight | {"value": -2}},
+            {"weight": weight | {"value": 250}},
+            {"weight": weight | {"unit": "cm"}},
+            {"height": height | {"date": "2024-12-31"}},
+            {"height": height | {"date": "2099-01-01"}},
+            {"height": height | {"date": "2025-02-31"}},
+            {"height": height | {"value": 200}},
+            {"height": {"unit": "cm", "value": 50}},
+            {"relationship": "  "},
+            {"profile": {"clinicianConfirmed": True}},
+            {"profile": {"conditions": ["invalid"]}},
+            {"profile": {"feedingMethod": "unknown"}},
+            {"profile": {"shareEmergency": "true"}},
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(
+                    422, self.c.post("/api/children", json=child | invalid).status_code
+                )
+        self.assertEqual(1, len(self.ok(self.c.get("/api/state"))["children"]))
+        self.ok(
+            self.c.post("/api/children", json=dict(child, weight=weight, height=height))
+        )
+        saved = self.ok(self.c.get("/api/state"))
+        new = saved["children"][-1]
+        self.assertEqual("Father", new["relationship"])
+        self.assertEqual({"allergies": []}, new["profile"])
+        entries = [r for r in saved["records"] if r["childId"] == new["id"]]
+        self.assertEqual(2, len(entries))
+        self.assertEqual(
+            ("2025-03-01", 61), (entries[0]["at"][:10], entries[0]["data"]["cm"])
+        )
+        self.assertEqual(
+            ("2025-02-01", 4.54), (entries[1]["at"][:10], entries[1]["data"]["kg"])
+        )
+        self.assertEqual(
+            422,
+            self.c.patch(
+                "/api/records/" + entries[0]["id"],
+                json={"revision": entries[0]["revision"], "at": "2024-12-12T00:00"},
+            ).status_code,
+        )
+        self.assertEqual(
+            422,
+            self.c.patch(
+                "/api/children/" + new["id"],
+                json={"revision": new["revision"], "dob": "2025-02-03"},
+            ).status_code,
+        )
+
+    def test_relationship_is_private_scoped_and_never_grants_access(self):
+        sibling = self.demo()["children"][0]
+        profile = {
+            "medications": "Private medicine",
+            "conditions": "Private condition",
+            "clinicianNotes": "Private report",
+            "feedingMethod": "Formula",
+            "emergency": "Private contact",
+            "allergies": ["Egg"],
+            "languages": "Hindi",
+        }
+        child = self.ok(
+            self.c.post(
+                "/api/children",
+                json={
+                    "name": "Aru",
+                    "dob": "2025-01-01",
+                    "relationship": "Mother",
+                    "profile": profile,
+                    "weight": {"value": 5, "unit": "kg", "date": "2025-02-01"},
+                },
+            )
+        )["children"][-1]
+        for role in ("viewer", "caregiver", "parent"):
+            guest = self.client()
+            self.demo(guest)
+            invite = {"role": role}
+            if role != "parent":
+                invite["childId"] = child["id"]
+            code = self.ok(self.c.post("/api/invite", json=invite))["inviteCode"]
+            self.ok(
+                guest.post("/api/join", json={"code": code, "relationship": "Nanny"})
+            )
+            data = self.ok(guest.get("/api/export"))
+            visible = data["children"][-1]
+            self.assertEqual("Nanny", visible["relationship"])
+            self.assertEqual(role, data["family"]["role"])
+            self.assertEqual(["Egg"], visible["profile"]["allergies"])
+            if role == "parent":
+                self.assertEqual(profile, visible["profile"])
+                self.assertTrue(any(r["kind"] == "growth" for r in data["records"]))
+                continue
+            self.assertEqual(
+                {"allergies": ["Egg"], "languages": "Hindi"}, visible["profile"]
+            )
+            self.assertFalse(any(r["kind"] == "growth" for r in data["records"]))
+            patch = {
+                "relationship": "Mother",
+                "relationshipRevision": visible["relationshipRevision"],
+            }
+            url = "/api/children/" + child["id"]
+            changed = self.ok(guest.patch(url + "/relationship", json=patch))
+            self.assertEqual(role, changed["family"]["role"])
+            self.assertEqual(
+                409, guest.patch(url + "/relationship", json=patch).status_code
+            )
+            self.assertEqual(
+                404,
+                guest.patch(
+                    "/api/children/" + sibling["id"] + "/relationship", json=patch
+                ).status_code,
+            )
+            self.assertEqual(
+                403, guest.patch(url, json={"profile": profile}).status_code
+            )
+        self.assertEqual(child, self.ok(self.c.get("/api/state"))["children"][-1])
+
+    def test_invited_signup_requires_a_grant(self):
+        owner = self.demo()
+        guest = self.client()
+        registration = {
+            "email": "helper@example.invalid",
+            "password": "sample-passphrase",
+            "name": "Helper",
+            "consent": True,
+            "inviteOnly": True,
+        }
+        code = self.ok(guest.post("/api/register", json=registration))["code"]
+        data = self.ok(
+            guest.post(
+                "/api/verify", json={"email": registration["email"], "code": code}
+            )
+        )
+        self.assertTrue(data["user"]["inviteOnly"])
+        self.assertEqual([], data["children"])
+        self.assertEqual(
+            ["invited adult"],
+            [row["purpose"] for row in self.ok(guest.get("/api/export"))["consent"]],
+        )
+        self.assertEqual(
+            403,
+            guest.post(
+                "/api/children",
+                json={"name": "Aru", "dob": "2025-01-01", "relationship": "Mother"},
+            ).status_code,
+        )
+        invitation = self.ok(self.c.post("/api/invite", json={"role": "viewer"}))
+        joined = self.ok(
+            guest.post(
+                "/api/join",
+                json={"code": invitation["inviteCode"], "relationship": "Grandparent"},
+            )
+        )
+        self.assertEqual(owner["children"][0]["id"], joined["children"][0]["id"])
+        self.assertEqual("viewer", joined["family"]["role"])
+
     def test_profile_and_validation(self):
         c = self.c
         self.demo()

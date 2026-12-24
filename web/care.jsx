@@ -729,6 +729,7 @@ export function Health(ctx) {
             or your local emergency services immediately. Don’t wait for a reply
             from Nora.
           </p>
+          <small>Parent-reported profile</small>
           <div className="emergencyDetails">
             <p>
               <b>Allergies</b> · {p.allergies.join(", ") || "None recorded"}
@@ -752,6 +753,41 @@ export function Health(ctx) {
               </p>
             )}
           </div>
+          {ctx.parent &&
+            (p.conditions ||
+              p.medications ||
+              p.feedingMethod ||
+              p.clinicianNotes) && (
+              <details>
+                <summary>Private care details · parents only</summary>
+                <small>
+                  Reported by a parent. Excluded from the visit printout.
+                </small>
+                {p.feedingMethod && (
+                  <p>
+                    <b>Feeding method</b> · {p.feedingMethod}
+                  </p>
+                )}
+                {p.conditions && (
+                  <p>
+                    <b>Health conditions</b> · {p.conditions}
+                  </p>
+                )}
+                {p.medications && (
+                  <p>
+                    <b>Current medications</b> · {p.medications}
+                  </p>
+                )}
+                {p.clinicianNotes && (
+                  <p>
+                    <b>
+                      Clinician confirmation reported by a parent · unverified
+                    </b>{" "}
+                    · {p.clinicianNotes}
+                  </p>
+                )}
+              </details>
+            )}
           {ctx.parent && (
             <button className="link" onClick={() => ctx.open("switch")}>
               Manage profile <ChevronRight size={16} />
@@ -857,8 +893,9 @@ export function Health(ctx) {
               <h2>For the next doctor’s visit</h2>
               <p>
                 {ctx.parent ? "Save questions with your observations. " : ""}
-                Print / PDF includes the profile details above and your visible
-                health entries. Documents stay separate.
+                Print / PDF includes visible allergies, restrictions, emergency
+                contact, care notes and health entries. Private care details and
+                documents stay separate.
               </p>
               {observations.map((r) => (
                 <div key={r.id}>

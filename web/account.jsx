@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Relationship, Measurement, CareDetails } from "./profileFields";
 import { api } from "./model.mjs";
 import {
   ArrowRight,
@@ -117,6 +118,7 @@ export function Auth({ mutate, initial = "login" }) {
     [email, setEmail] = useState(""),
     [preview, setPreview] = useState(null),
     [busy, setBusy] = useState(false);
+  const [invited, setInvited] = useState(false);
   const verify = mode === "verify" || mode === "reset";
   const labels = {
     login: "Sign in",
@@ -130,6 +132,7 @@ export function Auth({ mutate, initial = "login" }) {
     setBusy(true);
     let data = Object.fromEntries(new FormData(e.currentTarget));
     if (data.consent) data.consent = true;
+    if (mode === "register") data.inviteOnly = invited;
     let r = await mutate(mode, { ...data, email });
     setBusy(false);
     if (r?.delivery) {
@@ -206,14 +209,29 @@ export function Auth({ mutate, initial = "login" }) {
             />
           )}
           {mode === "register" && (
-            <label className="row">
-              <input type="checkbox" name="consent" required />
-              <small>
-                I’m an adult parent or legal guardian and consent to local
-                storage of my account, child profiles and logs for care
-                planning. I can export or delete them in Settings.
-              </small>
-            </label>
+            <>
+              <label className="field">
+                How will you use Nurtora?
+                <select
+                  value={invited ? "invite" : "guardian"}
+                  onChange={(e) => setInvited(e.target.value === "invite")}
+                >
+                  <option value="guardian">Parent or legal guardian</option>
+                  <option value="invite">
+                    Invited adult caregiver or viewer
+                  </option>
+                </select>
+              </label>
+              <label className="row" key={String(invited)}>
+                <input type="checkbox" name="consent" required />
+                <small>
+                  {invited
+                    ? "I’m an adult invited by the family. I consent to local storage of my account and care entries. I’ll need their invitation code after verification."
+                    : "I’m an adult parent or legal guardian and consent to local storage of my account, child profiles and logs for care planning."}{" "}
+                  I can export or delete my account in Settings.
+                </small>
+              </label>
+            </>
           )}
           <button disabled={busy} className="btn">
             {busy ? "One moment…" : labels[mode]}
@@ -262,7 +280,7 @@ export function Preferences({ ctx, onDone, setup = false }) {
         let { name, ...preferences } = Object.fromEntries(
           new FormData(e.currentTarget),
         );
-        preferences.time = Number(preferences.time);
+        if ("time" in preferences) preferences.time = Number(preferences.time);
         const result = await ctx.mutate(
           "user",
           { name, preferences, revision: user.revision },
@@ -274,13 +292,18 @@ export function Preferences({ ctx, onDone, setup = false }) {
         }
       }}
     >
-      <Field
-        label="Preferred name"
-        name="name"
-        defaultValue={user.name}
-        required
-        maxLength={64}
-      />
+      {!setup && (
+        <Field
+          label="Preferred name"
+          name="name"
+          defaultValue={user.name}
+          required
+          maxLength={64}
+        />
+      )}
+      {setup && (
+        <small>Choose how Nora replies. You can change this in Settings.</small>
+      )}
       <div className="pair">
         <Field
           label="Nora’s language"
@@ -288,41 +311,47 @@ export function Preferences({ ctx, onDone, setup = false }) {
           options={["English", "Hindi", "Hinglish"]}
           defaultValue={p.language}
         />
-        <Field
-          label="Time for play (min/day)"
-          name="time"
-          type="number"
-          min={1}
-          max={180}
-          defaultValue={p.time || 15}
-        />
+        {!setup && (
+          <Field
+            label="Time for play (min/day)"
+            name="time"
+            type="number"
+            min={1}
+            max={180}
+            defaultValue={p.time || 15}
+          />
+        )}
       </div>
-      <div className="pair">
-        <Field
-          label="Country"
-          name="country"
-          defaultValue={p.country || "India"}
-        />
-        <Field label="Region" name="region" defaultValue={p.region} />
-      </div>
-      <Field
-        label="Budget"
-        name="budget"
-        options={["Flexible", "Budget-friendly"]}
-        defaultValue={p.budget}
-      />
-      <Field
-        label="Family & support"
-        name="family"
-        defaultValue={p.family}
-        placeholder="Who shares care?"
-      />
-      <Field
-        label="Parenting goals and preferences"
-        name="goals"
-        defaultValue={p.goals}
-        placeholder="What would make life easier?"
-      />
+      {!setup && (
+        <>
+          <div className="pair">
+            <Field
+              label="Country"
+              name="country"
+              defaultValue={p.country || "India"}
+            />
+            <Field label="Region" name="region" defaultValue={p.region} />
+          </div>
+          <Field
+            label="Budget"
+            name="budget"
+            options={["Flexible", "Budget-friendly"]}
+            defaultValue={p.budget}
+          />
+          <Field
+            label="Family & support"
+            name="family"
+            defaultValue={p.family}
+            placeholder="Who shares care?"
+          />
+          <Field
+            label="Parenting goals and preferences"
+            name="goals"
+            defaultValue={p.goals}
+            placeholder="What would make life easier?"
+          />
+        </>
+      )}
       {stale && (
         <div role="alert">
           Settings changed since you opened this form. Copy any edits you want
@@ -341,20 +370,57 @@ export function Preferences({ ctx, onDone, setup = false }) {
 export function Profile({ ctx, person, onDone }) {
   const p = person?.profile || {};
   const [busy, set] = useState(false);
+  const [birth, setBirth] = useState(person?.dob || "");
   async function submit(e) {
     e.preventDefault();
     set(true);
-    let { name, dob, ...profile } = Object.fromEntries(
-      new FormData(e.currentTarget),
-    );
+    let {
+      name,
+      dob,
+      relationship,
+      height,
+      heightUnit,
+      heightDate,
+      weight,
+      weightUnit,
+      weightDate,
+      ...profile
+    } = Object.fromEntries(new FormData(e.currentTarget));
     profile.shareEmergency = profile.shareEmergency === "on";
     profile.allergies = profile.allergies
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
+    const extra = {};
+    if (relationship && relationship !== person?.relationship) {
+      extra.relationship = relationship;
+      if (person) extra.relationshipRevision = person.relationshipRevision;
+    }
+    if (height)
+      extra.height = {
+        value: Number(height),
+        unit: heightUnit,
+        date: heightDate,
+      };
+    if (weight)
+      extra.weight = {
+        value: Number(weight),
+        unit: weightUnit,
+        date: weightDate,
+      };
+    for (const key of Object.keys(profile)) {
+      if (typeof profile[key] === "string") profile[key] = profile[key].trim();
+      if (!profile[key] && !Object.hasOwn(p, key)) delete profile[key];
+    }
     const r = await ctx.mutate(
       "children" + (person ? "/" + person.id : ""),
-      { name, dob, profile, ...(person ? { revision: person.revision } : {}) },
+      {
+        name,
+        dob,
+        profile,
+        ...extra,
+        ...(person ? { revision: person.revision } : {}),
+      },
       person ? "PATCH" : "POST",
     );
     set(false);
@@ -367,7 +433,7 @@ export function Profile({ ctx, person, onDone }) {
     <form onSubmit={submit} className="stack">
       <div className="pair">
         <Field
-          label="Nickname"
+          label="Nickname or first name"
           name="name"
           defaultValue={person?.name}
           maxLength={64}
@@ -378,57 +444,89 @@ export function Profile({ ctx, person, onDone }) {
           type="date"
           max={ctx.today}
           name="dob"
-          defaultValue={person?.dob}
+          value={birth}
+          onChange={(e) => setBirth(e.target.value)}
           required
         />
       </div>
-      <Field
-        label="Food preference"
-        options={["Vegetarian", "Non-vegetarian", "Vegan"]}
-        name="diet"
-        defaultValue={p.diet}
-      />
-      <Field
-        label="Known allergies (comma-separated)"
-        name="allergies"
-        placeholder="e.g. Milk, peanuts"
-        defaultValue={p.allergies?.join(", ")}
-      />
-      <Field
-        label="Dietary restrictions"
-        name="restrictions"
-        defaultValue={p.restrictions}
-      />
-      <details>
-        <summary>More about your child (optional)</summary>
-        <div className="stack">
-          {Object.entries({
-            foods: "Foods they enjoy",
-            interests: "Interests",
-            sleep: "Sleep routine",
-            stage: "Current skills",
-            languages: "Home languages",
-            medical: "Care notes for parents",
-            emergency: "Emergency contact",
-          }).map(([k, label]) => (
-            <Field key={k} name={k} label={label} defaultValue={p[k]} />
-          ))}
-          <label className="row">
-            <input
-              type="checkbox"
-              name="shareEmergency"
-              defaultChecked={p.shareEmergency === true}
-            />
+      <Relationship value={person?.relationship} required={!person} />
+      <h2>Optional details</h2>
+      <small>
+        Use fictional details only. Skip any section and come back through the
+        child switcher. Measurements can be added or changed in Health.
+      </small>
+      {!person && (
+        <details>
+          <summary>Height & weight</summary>
+          <div className="stack">
             <small>
-              Also show this contact to caregivers. Viewers cannot see it.
+              Parents only · Saved as parent-reported measurements in Health, in
+              cm and kg.
             </small>
+            <Measurement
+              name="height"
+              label="Height"
+              units={["cm", "in"]}
+              dob={birth}
+              today={ctx.today}
+            />
+            <Measurement
+              name="weight"
+              label="Weight"
+              units={["kg", "lb"]}
+              dob={birth}
+              today={ctx.today}
+            />
+          </div>
+        </details>
+      )}
+      <details open={!!person}>
+        <summary>Food, allergies & feeding</summary>
+        <div className="stack">
+          <small>
+            Everyone with access to this child can see food preferences,
+            allergies and restrictions. These parent-reported details help
+            filter meal ideas.
+          </small>
+          <label className="field">
+            Food preference
+            <select name="diet" defaultValue={p.diet || ""}>
+              <option value="">No preference recorded</option>
+              <option>Vegetarian</option>
+              <option>Non-vegetarian</option>
+              <option>Vegan</option>
+            </select>
+          </label>
+          <Field
+            label="Known allergies (comma-separated)"
+            name="allergies"
+            placeholder="e.g. Milk, peanuts"
+            defaultValue={p.allergies?.join(", ")}
+          />
+          <Field
+            label="Dietary restrictions"
+            name="restrictions"
+            maxLength={500}
+            defaultValue={p.restrictions}
+          />
+          <label className="field">
+            Feeding method · parents only
+            <select name="feedingMethod" defaultValue={p.feedingMethod || ""}>
+              <option value="">Not recorded</option>
+              {[
+                "Breastfeeding",
+                "Formula",
+                "Mixed feeding",
+                "Solid foods",
+                "Other",
+              ].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
           </label>
         </div>
       </details>
-      <small>
-        This local preview is for fictional profiles only. Use Health to record
-        measurements.
-      </small>
+      <CareDetails profile={p} editing={!!person} />
       <button className="btn" disabled={busy}>
         {person ? "Save profile" : "Add child"}
       </button>
@@ -463,18 +561,45 @@ export function Join({ ctx }) {
       onSubmit={async (e) => {
         e.preventDefault();
         if (
-          await ctx.mutate("join", { code: e.currentTarget.code.value.trim() })
+          await ctx.mutate("join", {
+            code: e.currentTarget.code.value.trim(),
+            relationship:
+              e.currentTarget.elements.relationship.value || undefined,
+          })
         )
           ctx.go("Home");
       }}
     >
       <Field label="One-time family invitation" name="code" required />
+      <Relationship />
+      <small>
+        Applies to each child in this invitation. You can change it separately
+        for each child.
+      </small>
       <button className="btn">Join family</button>
     </form>
   );
 }
+function DeleteAccount({ logout }) {
+  return (
+    <button
+      className="link danger"
+      onClick={() => {
+        if (
+          confirm(
+            "Withdraw consent and permanently delete your account and all data in the family you own? Shared entries in other families may remain.",
+          )
+        )
+          logout(true);
+      }}
+    >
+      Withdraw consent & delete account
+    </button>
+  );
+}
 export function Onboard(ctx) {
-  const [step, set] = useState(ctx.parent ? 0 : 2);
+  const setup = ctx.parent && !(ctx.owner && ctx.state.user.inviteOnly);
+  const [step, set] = useState(setup ? 0 : 2);
   const heading = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -495,9 +620,11 @@ export function Onboard(ctx) {
         )}
         <h1 tabIndex={-1} ref={heading}>
           {
-            ["What works for you?", "Meet your little one", "Family access"][
-              step
-            ]
+            [
+              "Which language do you prefer?",
+              "Meet your little one",
+              "Family access",
+            ][step]
           }
         </h1>
         {step === 0 ? (
@@ -524,12 +651,23 @@ export function Onboard(ctx) {
             </button>
           </>
         )}
-        {step !== 0 && ctx.parent && (
+        {step !== 0 && setup && (
           <button className="link" onClick={() => set(0)}>
             Back
           </button>
         )}
       </section>
+      {!ctx.state.hosted && !ctx.state.user.demo && (
+        <details className="panel">
+          <summary>Account & privacy</summary>
+          <div className="stack">
+            <a className="link" href="/api/export" download>
+              Export my data (JSON)
+            </a>
+            <DeleteAccount logout={ctx.logout} />
+          </div>
+        </details>
+      )}
       <button className="link" onClick={() => ctx.logout()}>
         Sign out
       </button>
@@ -540,10 +678,40 @@ export function Switcher(ctx) {
   const [edit, set] = useState(null);
   return (
     <Modal
-      title={edit ? (edit.id ? "Edit profile" : "Add child") : "Your family"}
+      title={
+        edit
+          ? !ctx.parent
+            ? "Your relationship"
+            : edit.id
+              ? "Edit profile"
+              : "Add child"
+          : "Your family"
+      }
       onClose={ctx.close}
     >
-      {edit ? (
+      {edit && !ctx.parent ? (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (
+              await ctx.mutate(
+                "children/" + edit.id + "/relationship",
+                {
+                  relationship: e.currentTarget.elements.relationship.value,
+                  relationshipRevision: edit.relationshipRevision,
+                },
+                "PATCH",
+              )
+            )
+              ctx.close();
+          }}
+        >
+          <h2>{edit.name}</h2>
+          <Relationship value={edit.relationship} required />
+          <button className="btn">Save relationship</button>
+        </form>
+      ) : edit ? (
         <Profile ctx={ctx} onDone={ctx.close} person={edit.id ? edit : null} />
       ) : (
         <>
@@ -562,17 +730,16 @@ export function Switcher(ctx) {
                   <small>
                     {ageLabel(monthsOld(c.dob, ctx.today))} old{" "}
                     {ctx.child.id === c.id ? " · Selected" : ""}
+                    {c.relationship && " · " + c.relationship}
                   </small>
                 </span>
               </button>
-              {ctx.parent && (
-                <button className="link" onClick={() => set(c)}>
-                  Edit
-                </button>
-              )}
+              <button className="link" onClick={() => set(c)}>
+                {ctx.parent ? "Edit" : "Relationship"}
+              </button>
             </div>
           ))}
-          {ctx.parent && (
+          {ctx.parent && !(ctx.owner && ctx.state.user.inviteOnly) && (
             <LinkRow
               icon={UserPlus}
               title="Add child"
@@ -621,7 +788,7 @@ export function SettingsPage(ctx) {
       <Head title="Settings" sub="Your account and privacy controls" />
       <div className="pair topAlign">
         <div className="panel stack">
-          <h2>Parent profile</h2>
+          <h2>Adult profile</h2>
           <small>{user.demo ? "Fictional demo family" : user.email}</small>
           <Preferences
             ctx={ctx}
@@ -700,19 +867,7 @@ export function SettingsPage(ctx) {
                   ? "Sign in or create account"
                   : "Sign out"}
             </button>
-            <button
-              className="link danger"
-              onClick={() => {
-                if (
-                  confirm(
-                    "Withdraw consent and permanently delete your account and all data in the family you own? Shared entries in other families may remain.",
-                  )
-                )
-                  logout(true);
-              }}
-            >
-              Withdraw consent & delete account
-            </button>
+            <DeleteAccount logout={logout} />
           </div>
         </div>
       </div>
