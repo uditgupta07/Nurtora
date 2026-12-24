@@ -41,6 +41,7 @@ test("scope, assignee, permissions and completion apply on each snapshot", () =>
     { ...row("d", "reminder"), childId: "b" },
     row("e", "booking", end),
     row("f", "note"),
+    row("g", "task", start, { skipped: true }),
   ];
   assert.deepEqual(list(records).due, [records[0]]);
   assert.deepEqual(list(records, end, []).due, []);

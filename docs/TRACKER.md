@@ -40,7 +40,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Health, Learning, Advice, Reports, Calendar, Notifications, Settings, Subscription and Experts | Tested | Browser navigation and page-width checks. Workflow coverage listed in the phase report. |
 | Greeting, current age, today’s routine, meal and activity picks, sleep totals, reminders and appointments | Implemented | [Home](../web/home.jsx) reads the selected child, logs and profile. Example plans require explicit adoption. |
 | Daily tip, recommended learning, quick Nora access, weekly summary and safety link | Implemented | Tips rotate. Learning opens the age-filtered library. |
-| Adaptive day planning and Low Energy Day | Tested | Linked meals, swaps, new restrictions, two-item focus, atomic plan adoption and calendar copying. |
+| Adaptive day planning and Low Energy Day | Tested | [Suggested and custom plans](../web/tests/routines.cjs), date-sensitive play, reviewed meal links, caregiver windows, two-item focus, reorder, skip, repeat, handover and atomic edits with conflict detection. |
 | Quick log for feed, sleep, diaper, activity, mood, growth and notes | Implemented | Shared form and per-child history records. |
 
 ## 7–8 · Nora and safety

@@ -37,6 +37,7 @@ import {
   Avatar,
   details,
 } from "./ui";
+import { RoutineModes } from "./routine";
 import { Join } from "./account";
 import {
   careCategories,
@@ -263,7 +264,9 @@ export function Calendar(ctx) {
   const week = Array.from({ length: 7 }, (_, i) => move(day, i - 3));
   const all = ctx.records.filter((r) => upcoming.includes(r.kind)).reverse(),
     items = all.filter((r) => r.at.startsWith(day));
-  const next = all.filter((r) => !r.data.done && r.at >= now());
+  const next = all.filter(
+    (r) => !r.data.done && !r.data.skipped && r.at >= now(),
+  );
   return (
     <>
       <Head
@@ -297,7 +300,7 @@ export function Calendar(ctx) {
               <button
                 className="link copyRoutine"
                 aria-label="Copy routine to another day"
-                onClick={() => copy(true)}
+                onClick={() => copy(items.filter((r) => r.kind === "task"))}
               >
                 <Copy size={15} />
                 Copy routine<span> to another day</span>
@@ -311,12 +314,7 @@ export function Calendar(ctx) {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   let target = e.currentTarget.elements.day.value;
-                  if (
-                    await ctx.plan(
-                      target,
-                      items.filter((r) => r.kind === "task"),
-                    )
-                  ) {
+                  if (await ctx.plan(target, copying)) {
                     set(target);
                     copy(false);
                     ctx.toast("Routine copied");
@@ -377,6 +375,7 @@ export function Calendar(ctx) {
         <div className="pair topAlign">
           <section className="panel stack">
             <h2>{dateLabel(day, true)}</h2>
+            <RoutineModes ctx={ctx} day={day} />
             {!ctx.viewer && (
               <Actions
                 ctx={ctx}
@@ -1228,7 +1227,14 @@ export function Family(ctx) {
     } = ctx;
   const entries = records.filter((r) => r.at.startsWith(today)),
     tot = summary(entries),
-    tasks = entries.filter((r) => r.kind === "task" && !r.data.done).reverse();
+    tasks = entries
+      .filter(
+        (r) =>
+          ["task", "appointment"].includes(r.kind) &&
+          !r.data.done &&
+          !r.data.skipped,
+      )
+      .reverse();
   const last = (kind) => entries.find((x) => x.kind === kind);
   return (
     <>

@@ -1445,3 +1445,45 @@ button.link,
   justify-self: start;
   min-height: 44px;
 }
+
+.routineModes {
+  margin: 12px 0;
+  gap: 8px;
+}
+.routineModes .btn {
+  flex: 1 1 145px;
+  font-size: 0.85rem;
+  padding: 10px;
+}
+.draftItem {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px;
+}
+.draftItem > .stack {
+  margin-top: 12px;
+}
+.draftLabel {
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.draftLabel :is(b, small) {
+  display: block;
+}
+.draftLabel:disabled {
+  opacity: 1;
+}
+.draftItem .iconBtn {
+  width: 36px;
+  height: 40px;
+}
+.draftItem .iconBtn:disabled {
+  opacity: 0.3;
+}
+.routineDraft .row {
+  gap: 5px;
+}
+.routineDraft small {
+  color: var(--muted);
+}

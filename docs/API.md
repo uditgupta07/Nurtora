@@ -31,7 +31,7 @@ Every path below starts with `/api`. Fields followed by a question mark are opti
 | GET /auth/options | Returns whether Google Identity Services is configured |
 | POST /auth/google/start | Empty object. Sets an HTTP-only device cookie and returns public clientId and a single-use nonce for five minutes. |
 | POST /auth/google | credential, nonce, consent true. Requires a matching device, verified ID token, supported email and Google subject. No automatic account linking. |
-| POST /routines | childId, day and 1–24 items with title, time (HH:mm), icon?, subtitle?, assignee? and mealSlot?. Atomic create on an empty task day. Existing plans return 409. |
+| POST /routines | childId, day and 1–24 items with title, time (HH:mm), icon?, subtitle?, assignee?, mealSlot?, autoPlay?, playId?, kind? (task or new appointment) and id? (existing open task). Without baseline, requires an empty task day. To edit, send baseline mapping all task and appointment IDs on the day to their revisions. Omitted rows remain untouched. Copy uses sourceDay and sourceRevisions for tasks only. A stale schedule returns 409 and rolls back the batch. |
 | POST /sleep/start | childId, label (Nap or Night sleep), optional at in India time within the last day. One active timer per child, returned in state.timers. |
 | POST /sleep/finish | childId, timerId, optional discard boolean. Consumes the matching timer once and records 1–1440 elapsed minutes unless discarded. |
 | POST /demo | Empty object. Creates an isolated fictional family and session each time. |

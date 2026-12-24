@@ -33,8 +33,15 @@ import { canSee, canEdit, sharingLabel } from "../permissions.mjs";
 import { Brand, Entry, Modal, Avatar, LinkRow } from "../ui";
 import { Auth, Onboard, Switcher, SettingsPage } from "../account";
 import { Home } from "../home";
-import { Nutrition, Development, Learning, Advice, dayMeals } from "../library";
-import { resolveMeals, planItems } from "../planning.mjs";
+import {
+  Nutrition,
+  Development,
+  Learning,
+  Advice,
+  dayMeals,
+  dayPlay,
+} from "../library";
+import { resolveMeals, planItems, revisions } from "../planning.mjs";
 import { Nora } from "../nora";
 import {
   Health,
@@ -393,7 +400,8 @@ export default function App() {
         if (
           state &&
           ((e.status === 409 &&
-            (path === "nora" ||
+            (path === "routines" ||
+              path === "nora" ||
               path === "user" ||
               path === "subscription" ||
               path.startsWith("messages/") ||
@@ -625,7 +633,7 @@ export default function App() {
   };
   if (child) {
     ctx.timer = state.timers?.find((t) => t.childId === child.id);
-    ctx.records = resolveMeals(ctx, dayMeals);
+    ctx.records = resolveMeals(ctx, dayMeals, dayPlay);
     ctx.reminders = remindersFor(ctx, minute);
     ctx.plan = (day, rows) => {
       if (!editable("task")) {
@@ -636,6 +644,8 @@ export default function App() {
         day,
         childId: child.id,
         items: planItems(rows),
+        sourceDay: rows[0].at.slice(0, 10),
+        sourceRevisions: revisions(rows),
       });
     };
   }

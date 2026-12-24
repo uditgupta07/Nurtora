@@ -1542,8 +1542,10 @@ function optionsFor(p) {
     (item) => item.min <= p.months && item.max >= p.months,
   );
 }
-export function dayPlay(p) {
+export function dayPlay(p, selectedId) {
   const playable = optionsFor(p);
+  const selected = playable.find((item) => item.id === selectedId);
+  if (selected) return selected;
   const interests = normal(p.child.profile?.interests);
   const minutes = p.low
     ? 3

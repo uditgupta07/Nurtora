@@ -84,10 +84,10 @@ async function run() {
     await pick.click();
     await close();
     await click("Home");
-    assert.ok(
-      (await p.locator(".routine").innerText()).includes(newFood),
-      newFood,
-    );
+    // The demo catalogue has no published editions. A swap must not
+    // promote a sample recipe into a routine recommendation.
+    assert.ok(!(await p.locator(".routine").innerText()).includes(newFood));
+    await exists("Follow your family’s plan");
     await click(/^Switch child or account · Mira /);
     await click("Edit");
     await input("Known allergies").fill("unknown food");
@@ -198,11 +198,14 @@ async function run() {
     await p.locator("[name=relationship]").selectOption("Father");
     await click("Add child");
     await ready();
-    await click("Use this plan");
-    await exists("0 of 4 done");
+    await click("Suggest a routine");
+    await click("Preview routine");
+    await click("Save day plan");
+    await close();
+    await exists("0 of 5 done");
     await p.reload();
     await ready();
-    await exists("0 of 4 done");
+    await exists("0 of 5 done");
     await click("Settings");
     const exportFile = p.waitForEvent("download");
     await p.getByText("Export my data (JSON)").click();

@@ -13,7 +13,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Badge, Toggle, Done, Empty, List, LinkRow, Modal } from "./ui";
-import { nextStep, routineWindow } from "./planning.mjs";
+import { RoutineModes } from "./routine";
+import { dayRows, nextStep, routineWindow } from "./planning.mjs";
 import { ActiveSleep } from "./sleep";
 import { NoraMark } from "./mark";
 import { dayMeals, dayPlay } from "./library";
@@ -28,44 +29,14 @@ import {
 } from "./model.mjs";
 
 const quick = ["feed", "sleep", "diaper", "activity", "mood", "growth", "note"];
-function Routine({ ctx, meals, activity, at }) {
-  const { today, records, go, log, viewer, low } = ctx;
+function Routine({ ctx, at }) {
+  const { today, go, log, low } = ctx;
   const [expanded, set] = useState(false);
-  let rows = records
-    .filter((r) => r.kind === "task" && r.at.startsWith(today))
-    .reverse();
-  const samples = [
-    ["09:00", "Morning check-in", "mood", "How is everyone feeling?"],
-    ["11:00", activity.title, "activity", activity.minutes + " min together"],
-    [
-      "13:00",
-      "Lunch break",
-      "feed",
-      meals.find((m) => m.slot === "Lunch")?.title ||
-        "Follow your family’s plan",
-    ],
-    [
-      "19:00",
-      "Wind down",
-      "sleep",
-      ctx.child.profile.sleep || "A quiet story together",
-    ],
-  ];
-  const preview = !rows.length;
-  if (preview)
-    rows = samples.map(([hr, title, icon, subtitle]) => ({
-      at: today + "T" + hr,
-      title,
-      data: { icon, subtitle, mealSlot: icon === "feed" ? "Lunch" : "" },
-    }));
+  const rows = dayRows(ctx, today);
+  const taskCount = rows.filter((r) => r.kind === "task").length;
   const done = rows.filter((r) => r.data.done).length;
+  const skipped = rows.filter((r) => r.data.skipped).length;
   const { display, next } = routineWindow(rows, at, low && !expanded);
-  const [pending, busy] = useState(false);
-  async function add() {
-    busy(true);
-    if (await ctx.plan(today, rows)) ctx.toast("Routine added");
-    busy(false);
-  }
   return (
     <section className="panel routine">
       <div className="between">
@@ -74,60 +45,58 @@ function Routine({ ctx, meals, activity, at }) {
           Calendar <ChevronRight size={16} />
         </button>
       </div>
-      {preview ? (
-        <p className="muted">A sample plan. Pick times that work for you.</p>
+      <RoutineModes ctx={ctx} day={today} />
+      {!rows.length ? (
+        <p className="muted">No routine planned for today.</p>
       ) : (
-        <div className="row progress">
-          <div className="track" aria-hidden="true">
-            <i style={{ width: (100 * done) / rows.length + "%" }} />
+        taskCount > 0 && (
+          <div className="row progress">
+            <div className="track" aria-hidden="true">
+              <i style={{ width: (100 * done) / taskCount + "%" }} />
+            </div>
+            <small>
+              {done} of {taskCount} done
+              {skipped ? " · " + skipped + " skipped" : ""}
+            </small>
           </div>
-          <small>
-            {done} of {rows.length} done
-          </small>
-        </div>
+        )
       )}
-      {display.length === 0 && (
+      {rows.length > 0 && display.length === 0 && (
         <Empty>All done for now. Take a breather.</Empty>
       )}
-      {display.map((r, i) => (
+      {display.map((r) => (
         <div
           key={r.id || r.at}
           className={
             "routineItem" +
-            (r.data.done
-              ? " finished"
-              : r === next && !preview
-                ? " nextTask"
-                : "")
+            (r.data.done ? " finished" : r === next ? " nextTask" : "")
           }
         >
           <time>{clock(r.at)}</time>
-          <button
-            disabled={preview}
-            onClick={() => log("task", r)}
-            className="row grow"
-          >
-            <Badge kind={r.data.icon || "task"} />
+          <button onClick={() => log(r.kind, r)} className="row grow">
+            <Badge kind={r.data.icon || r.kind} />
             <span>
               <b>{r.title}</b>
-              {next === r && !preview && <em>Up next</em>}
+              {next === r && <em>Up next</em>}
               <small>
-                {[r.data.subtitle, r.data.assignee].filter(Boolean).join(" · ")}
+                {[
+                  r.data.skipped ? "Skipped" : "",
+                  r.data.subtitle,
+                  r.data.assignee,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </small>
             </span>
           </button>
-          {!preview && <Done r={r} ctx={ctx} />}
+          {r.kind === "task" && <Done r={r} ctx={ctx} />}
         </div>
       ))}
       <div className="between routineFooter">
         {ctx.canWrite("task") && (
-          <button
-            className="link"
-            disabled={pending}
-            onClick={preview ? add : () => log("task")}
-          >
+          <button className="link" onClick={() => log("task")}>
             <Plus size={17} />
-            {preview ? "Use this plan" : "Add to routine"}
+            Add to routine
           </button>
         )}
         {low && (
@@ -340,9 +309,7 @@ export function Home(ctx) {
         </Modal>
       )}
       <div className="homeGrid">
-        {ctx.canRead("task") && (
-          <Routine ctx={ctx} meals={meals} activity={activity} at={at} />
-        )}
+        {ctx.canRead("task") && <Routine ctx={ctx} at={at} />}
         <div className="stack asideCards">
           <section className="panel totals">
             <div className="between">

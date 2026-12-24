@@ -221,6 +221,8 @@ export function Pending({ children, className = "btn", onClick, ...props }) {
 export function details(r) {
   let d = r.data;
   return [
+    d.skipped ? "Skipped" : "",
+    d.assignee,
     d.subtitle,
     d.ml && d.ml + " ml",
     d.minutes && duration(d.minutes),
@@ -265,11 +267,19 @@ export function Done({ r, ctx }) {
   return (
     <button
       disabled={!ctx.canWrite(r.kind, r)}
-      aria-label={(r.data.done ? "Reopen " : "Complete ") + r.title}
+      aria-label={
+        (r.data.done || r.data.skipped ? "Reopen " : "Complete ") + r.title
+      }
       aria-pressed={!!r.data.done}
       className="done"
       onClick={() =>
-        ctx.patch(r.id, { data: { ...r.data, done: !r.data.done } })
+        ctx.patch(r.id, {
+          revision: r.revision,
+          data:
+            r.kind === "task"
+              ? { done: !r.data.done && !r.data.skipped, skipped: false }
+              : { done: !r.data.done },
+        })
       }
     >
       <span>{r.data.done && <Check size={15} strokeWidth={3} />}</span>
@@ -524,7 +534,29 @@ export function Entry({ ctx, entry, onClose }) {
           )}
           {kind === "task" && (
             <>
-              {d.mealSlot ? (
+              {r && !readOnly && !d.done && (
+                <button
+                  className="link"
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      await ctx.patch(r.id, {
+                        revision: r.revision,
+                        data: { skipped: !d.skipped },
+                      })
+                    )
+                      onClose();
+                  }}
+                >
+                  {d.skipped ? "Reopen task" : "Skip this time"}
+                </button>
+              )}
+              {d.autoPlay ? (
+                <p className="muted">
+                  Age-matched play · {d.subtitle}. Choose your own activity in
+                  Build my own.
+                </p>
+              ) : d.mealSlot ? (
                 <p className="muted">
                   Linked to the {d.mealSlot.toLowerCase()} idea in Nutrition.
                   Change it in your meal planner.

@@ -186,6 +186,7 @@ def validate_fields(data, kind):
             "recipe",
             "recipeVersion",
             "activity",
+            "playId",
             "category",
             "lesson",
             "guide",
@@ -559,6 +560,21 @@ def validate_record(kind, title, data, at):
     check(title.strip(), "Please add a title.", 422)
     validate_fields(data, "record")
     bounds = {"kg": (0.1, 500), "cm": (10, 275), "headCm": (1, 150)}
+    for flag in ("skipped", "autoPlay"):
+        if flag in data:
+            check(
+                kind == "task" and isinstance(data[flag], bool),
+                "Invalid task option.",
+                422,
+            )
+    if kind == "task":
+        check(
+            not (data.get("skipped") and data.get("done")),
+            "Choose skip or complete.",
+            422,
+        )
+        if data.get("mealSlot") or data.get("autoPlay"):
+            data["subtitle"] = ""
     if "dateOnly" in data:
         check(
             kind == "growth" and data["dateOnly"] is True and at.endswith("T00:00"),
@@ -600,6 +616,10 @@ def validate_record(kind, title, data, at):
 
 
 class RoutineItem(Input):
+    id: str | None = None
+    kind: Literal["task", "appointment"] = "task"
+    autoPlay: bool = False
+    playId: str = Field(default="", max_length=64)
     title: str = Field(min_length=1, max_length=250)
     time: str
     icon: str = "task"
@@ -612,45 +632,114 @@ class Routine(Input):
     childId: str
     day: str
     items: list[RoutineItem] = Field(min_length=1, max_length=24)
+    baseline: dict[str, str] | None = None
+    sourceDay: str | None = None
+    sourceRevisions: dict[str, str] | None = None
+
+
+def routine_rows(db, child, day):
+    return {
+        row["id"]: row
+        for row in db.execute(
+            """SELECT * FROM records WHERE child=? AND kind IN ('task','appointment')
+           AND at BETWEEN ? AND ?""",
+            (child, day + "T00:00", day + "T23:59"),
+        )
+    }
+
+
+def check_routine_snapshot(rows, expected):
+    check(
+        {key: revision(row) for key, row in rows.items()} == expected,
+        "The schedule changed. Review the latest day before saving.",
+        409,
+    )
 
 
 @router.post("/routines")
 def create_routine(payload: Routine, req: Request):
-    """Install a complete plan or none. Never replace an existing family schedule."""
+    """Apply one reviewed draft atomically. Omission never deletes a record."""
     with session(req.app.state.db) as db:
         user, family, role = account(db, cookie(req))
         child_access(db, family, payload.childId, user)
-        check(
-            record_access("task", role, True, True, member_categories(db, family, user))
-        )
+        categories = member_categories(db, family, user)
+        check(record_access("task", role, True, True, categories))
         check(valid_date(payload.day), "Choose a valid day.", 422)
-        check(
-            not db.execute(
-                "SELECT 1 FROM records WHERE child=? AND kind='task' AND at BETWEEN ? AND ?",
-                (payload.childId, payload.day + "T00:00", payload.day + "T23:59"),
-            ).fetchone(),
-            "A routine already exists for that day. Open the calendar to edit it.",
-            409,
-        )
+        rows = routine_rows(db, payload.childId, payload.day)
+        if payload.sourceDay:
+            check(valid_date(payload.sourceDay), "Choose a valid source day.", 422)
+            source = routine_rows(db, payload.childId, payload.sourceDay)
+            check_routine_snapshot(
+                {k: r for k, r in source.items() if r["kind"] == "task"},
+                payload.sourceRevisions,
+            )
+        if payload.baseline is None:
+            check(
+                not any(r["kind"] == "task" for r in rows.values()),
+                "A routine already exists for that day. Open the calendar to edit it.",
+                409,
+            )
+        else:
+            check_routine_snapshot(rows, payload.baseline)
+        changed = set()
         for item in payload.items:
             at = payload.day + "T" + item.time
-            data = item.model_dump(exclude={"title", "time"})
-            data["done"] = False
-            if item.mealSlot:
-                data["subtitle"] = ""
-            db.execute(
-                "INSERT INTO records(id,child,user,kind,at,title,data) VALUES (?,?,?,?,?,?,?)",
-                (
-                    uid(),
-                    payload.childId,
-                    user,
-                    "task",
-                    at,
-                    item.title.strip(),
-                    validate_record("task", item.title, data, at),
-                ),
-            )
-        audit(db, user, "routine.created")
+            check(record_access(item.kind, role, True, True, categories))
+            data = item.model_dump(exclude={"id", "kind", "title", "time"})
+            if item.kind == "appointment":
+                check(
+                    item.id is None and not item.mealSlot and not item.autoPlay,
+                    "Edit existing appointments in Calendar.",
+                    422,
+                )
+                data = {"assignee": item.assignee, "subtitle": item.subtitle}
+            else:
+                check(
+                    not (item.autoPlay and item.mealSlot), "Choose play or a meal.", 422
+                )
+            if item.id is not None:
+                old = rows.get(item.id)
+                check(
+                    payload.baseline is not None
+                    and old
+                    and old["kind"] == "task"
+                    and item.id not in changed,
+                    "Invalid routine item.",
+                    422,
+                )
+                changed.add(item.id)
+                previous = json.loads(old["data"])
+                check(
+                    not previous.get("done") and not previous.get("skipped"),
+                    "Reopen this task before editing.",
+                    409,
+                )
+                merged = previous | data
+                db.execute(
+                    """UPDATE records SET at=?,title=?,data=?,edit_version=edit_version+1
+                       WHERE id=?""",
+                    (
+                        at,
+                        item.title.strip(),
+                        validate_record("task", item.title, merged, at),
+                        item.id,
+                    ),
+                )
+            else:
+                data["done"] = False
+                db.execute(
+                    "INSERT INTO records(id,child,user,kind,at,title,data) VALUES (?,?,?,?,?,?,?)",
+                    (
+                        uid(),
+                        payload.childId,
+                        user,
+                        item.kind,
+                        at,
+                        item.title.strip(),
+                        validate_record(item.kind, item.title, data, at),
+                    ),
+                )
+        audit(db, user, "routine.updated" if changed else "routine.created")
         return state(db, cookie(req))
 
 

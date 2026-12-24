@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  suggest,
+  swapTimes,
   resolveMeals,
   nextStep,
   planItems,
@@ -27,7 +29,7 @@ const ctx = {
 };
 test("Meal substitutions and restrictions apply even to original demo records", () => {
   const newItems = resolveMeals(ctx, () => [
-    { slot: "Lunch", title: "Example" },
+    { slot: "Lunch", title: "Example", published: true },
   ]);
   assert.match(newItems[0].data.subtitle, /Example/);
   assert.equal(planItems(newItems)[0].subtitle, "");
@@ -70,4 +72,46 @@ test("Compact routine prioritises upcoming tasks and never calls missed tasks up
     routineWindow(rows, "2026-01-01T20:00", false).display,
     rows,
   );
+});
+
+test("Suggestions fill gaps around existing plans and assign only within availability", () => {
+  const child = { dob: "2025-05-01" };
+  const saved = [
+    { type: "appointment", time: "10:30" },
+    { type: "sleep", time: "19:00", title: "Family bedtime" },
+  ];
+  const times = {
+    start: "08:00",
+    end: "18:00",
+    from: "10:00",
+    until: "12:00",
+    helper: "Raj",
+  };
+  const options = { child, canRead: () => true };
+  const rows = suggest(options, ctx.today, saved, times);
+  assert.equal(rows.length, 4);
+  assert.equal(rows.filter((r) => r.assignee === "Raj").length, 1);
+  assert.equal(rows.find((r) => r.type === "play").time, "10:35");
+  assert.equal(rows.find((r) => r.type === "feed").mealSlot, "Lunch");
+  assert.equal(
+    suggest(options, "2027-01-01", saved, times).find((r) => r.type === "feed")
+      .mealSlot,
+    "",
+  );
+  const swapped = swapTimes(rows, rows[0], rows[1]);
+  assert.equal(swapped[1].title, rows[1].title);
+  assert.equal(swapped[1].time, rows[0].time);
+  assert.equal(saved[1].title, "Family bedtime");
+});
+test("A skip clears the next action without recording completion or carrying into tomorrow", () => {
+  const row = { ...ctx.records[0], data: { skipped: true, done: false } };
+  assert.equal(
+    routineWindow([row], ctx.today + "T08:00", true).display.length,
+    0,
+  );
+  assert.equal(
+    nextStep({ ...ctx, records: [row] }, "game", ctx.today + "T08:00").activity,
+    "game",
+  );
+  assert.equal(planItems([row])[0].skipped, undefined);
 });

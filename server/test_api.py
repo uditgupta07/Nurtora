@@ -664,6 +664,83 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual(409, reply.status_code)
         self.assertEqual([], self.ok(guest.get("/api/state"))["messages"])
 
+    def test_routine_edit_conflict_and_repeat(self):
+        state = self.demo()
+        child = state["children"][0]["id"]
+        other = self.client()
+        self.demo(other)
+        invite = self.ok(self.c.post("/api/invite", json={"role": "caregiver"}))
+        self.ok(other.post("/api/join", json={"code": invite["inviteCode"]}))
+        day = "2030-03-03"
+        url = "/api/routines"
+        data = {
+            "childId": child,
+            "day": day,
+            "baseline": {},
+            "items": [
+                {
+                    "time": "10:00",
+                    "title": "Story",
+                    "autoPlay": True,
+                    "subtitle": "stale play",
+                },
+                {"time": "12:00", "title": "Visit", "kind": "appointment"},
+            ],
+        }
+        created = self.ok(self.c.post(url, json=data))
+
+        def rows(state):
+            return {r["kind"]: r for r in state["records"] if r["at"].startswith(day)}
+
+        first = rows(created)
+        self.assertEqual("", first["task"]["data"]["subtitle"])
+        self.assertEqual({"task", "appointment"}, set(first))
+        baseline = {r["id"]: r["revision"] for r in first.values()}
+        entry = first["task"]
+        edit = dict(
+            data,
+            baseline=baseline,
+            items=[
+                {"time": "14:00", "title": "Outside"},
+                {"time": "11:00", "title": "New game", "id": entry["id"]},
+            ],
+        )
+        self.ok(
+            other.patch(
+                "/api/records/" + entry["id"],
+                json={"revision": entry["revision"], "data": {"skipped": True}},
+            )
+        )
+        self.assertEqual(409, self.c.post(url, json=edit).status_code)
+        latest = self.ok(self.c.get("/api/state"))
+        self.assertEqual(2, sum(r["at"].startswith(day) for r in latest["records"]))
+        self.assertTrue(rows(latest)["task"]["data"]["skipped"])
+        copy = {
+            "childId": child,
+            "day": "2030-03-04",
+            "sourceDay": day,
+            "sourceRevisions": {entry["id"]: entry["revision"]},
+            "items": [data["items"][0]],
+        }
+        self.assertEqual(409, self.c.post(url, json=copy).status_code)
+        current = rows(latest)["task"]
+        self.ok(
+            other.patch(
+                "/api/records/" + entry["id"],
+                json={"revision": current["revision"], "data": {"skipped": False}},
+            )
+        )
+        self.assertEqual(409, self.c.post(url, json=edit).status_code)
+        latest = rows(self.ok(self.c.get("/api/state")))
+        edit["baseline"] = {r["id"]: r["revision"] for r in latest.values()}
+        result = self.ok(other.post(url, json=edit))
+        changed = next(r for r in result["records"] if r["id"] == entry["id"])
+        self.assertEqual("New game", changed["title"])
+        self.assertFalse(changed["mine"])
+        self.assertEqual(
+            first["appointment"]["revision"], rows(result)["appointment"]["revision"]
+        )
+
     def test_install_routine_is_atomic_and_family_scoped(self):
         user = self.demo()
         child = user["children"][0]["id"]

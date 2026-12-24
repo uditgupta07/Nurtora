@@ -10,6 +10,7 @@ export function remindersFor({ records, child, state }, minute) {
     if (
       childId !== child.id ||
       data.done ||
+      data.skipped ||
       data.cancelled ||
       !canSee(state.family, kind)
     )

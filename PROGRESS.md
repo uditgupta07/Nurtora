@@ -4,6 +4,13 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Daily routine planning
+
+- Home and Calendar use one day editor. Suggestions respect saved plans and appointments, the selected time window, caregiver availability, child age, interests and existing play preferences. Availability is entered for the draft. Assignments use existing family display names. Play links retain the chosen activity while age eligible. No provider calls or feeding quantities.
+- Tasks, appointments and assignment changes share the timeline. Skips leave open lists without recording completion. Repeat resets status and excludes appointments. A stale day or copy source returns 409. No migration needed.
+- The meal planner can still preview labelled examples. Routine links display only eligible published editions, with a neutral placeholder if a parent’s selection becomes unavailable. Independent recipe review is still required.
+- Local checks passed for the production build, 19 Node tests, 72 Python tests (one optional skip), lint, dependency checks and compilation. Synthetic Chromium checks exercised both modes, mobile editing, repeat, handover, reminders, role restrictions and stale drafts.
+
 ## Signup and child onboarding
 
 - Email signup separates invited adults from guardian declarations. An invited account starts at family access. Family grants determine permissions independently of the adult's private relationship to each child. Profile and relationship edits use separate revisions.

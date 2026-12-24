@@ -1,3 +1,4 @@
+import { resolveMeals, planItems } from "../planning.mjs";
 import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -168,4 +169,68 @@ test("Planner honours catalogue removals, changed versions, sparse slots and the
   assert.equal(lib.dayMeals(q)[1].id, "palak");
   q.child.profile.allergies = ["dal"];
   assert.ok(!lib.dayMeals(q).some((x) => x.id === "palak"));
+});
+
+test("Routine links require exact published meals and recalculate play by date and corrected age", () => {
+  const p = model();
+  const task = {
+    kind: "task",
+    at: p.today + "T12:00",
+    title: "Our lunch",
+    data: { mealSlot: "Lunch" },
+  };
+  const play = {
+    kind: "task",
+    at: p.today + "T14:00",
+    title: "Family game",
+    data: { autoPlay: true },
+  };
+  const manual = {
+    kind: "task",
+    at: p.today + "T15:00",
+    title: "Read",
+    data: { subtitle: "Our story" },
+  };
+  const pin = {
+    kind: "plan",
+    data: { day: p.today, slot: "Lunch", recipe: "palak", recipeVersion: "v1" },
+  };
+  p.records.push(task, play, manual, pin);
+  const resolve = () => resolveMeals(p, lib.dayMeals, lib.dayPlay);
+  const fallback = "Follow your family’s plan";
+  assert.equal(resolve()[0].data.subtitle, fallback);
+  p.state.recipes = p.state.recipes.map((r) => ({ ...r, published: true }));
+  const title = (id) =>
+    p.state.recipes.find((r) => r.id === id).title + " · Published";
+  assert.equal(resolve()[0].data.subtitle, title("palak"));
+  pin.data.recipe = "khichdi";
+  assert.equal(resolve()[0].data.subtitle, title("khichdi"));
+  pin.data.recipeVersion = "old";
+  assert.equal(resolve()[0].data.subtitle, fallback);
+  pin.data.recipeVersion = "v1";
+  p.canRead = () => false;
+  assert.equal(resolve()[0].data.subtitle, fallback);
+  p.canRead = () => true;
+  p.child.profile.allergies = ["unknown"];
+  assert.equal(resolve()[0].data.subtitle, fallback);
+  p.child.profile.allergies = [];
+  const original = resolve()[1];
+  assert.equal(planItems([original])[0].subtitle, "");
+  play.data.playId = original.data.playId;
+  assert.ok(play.data.playId);
+  p.state.user.demo = false;
+  p.state.user.preferences.time = 3;
+  assert.equal(resolve()[1].data.subtitle, original.data.subtitle);
+  p.child.dob = "2026-11-20";
+  p.months = 1;
+  assert.equal(resolve()[0].data.subtitle, fallback);
+  assert.notEqual(resolve()[1].data.subtitle, original.data.subtitle);
+  assert.ok(resolve()[1].data.subtitle.startsWith(lib.dayPlay(p).title));
+  play.at = "2029-11-20T11:00";
+  assert.ok(
+    resolve()[1].data.subtitle.startsWith(
+      lib.dayPlay({ ...p, months: 36, today: "2029-11-20" }).title,
+    ),
+  );
+  assert.deepEqual(resolve()[2], manual);
 });
