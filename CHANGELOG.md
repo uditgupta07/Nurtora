@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Fixed cold Docker builds by fetching verified kitchen recognition assets before offline client tests and export.
+
 - Separated account preferences from child settings and added parent-controlled Learning Videos preferences with an unavailable state and six new guided activities.
 - Added simulated booking decisions, parent confirmation, optional India-time visit reminders, calendar cancellations and date-filtered care reports.
 

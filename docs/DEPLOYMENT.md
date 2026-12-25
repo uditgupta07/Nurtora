@@ -24,7 +24,7 @@ Use [the README](../README.md) for the prebuilt Windows launch and source build.
 
 ## Container path
 
-Build from the project root with `docker compose up --build`. The multi-stage Dockerfile runs web tests and exports the Next client. Compose maps only loopback port 8000 and uses a named data volume. Keep the volume across `docker compose down`. Inspect the service with `docker compose ps` and the local health path. The CI workflow uses a disposable runner database. GitHub Actions verifies the Linux Docker build, local Compose startup and protected container startup with a Render-style port and host.
+Build from the project root with `docker compose up --build`. The client stage installs npm packages and prepares OCR and produce recognition before disabling networking. A cold build needs access to cdn.jsdelivr.net and storage.googleapis.com for the checksum-pinned model assets. Tests and the Next export then run offline. Compose maps only loopback port 8000 and uses a named data volume. Keep the volume across `docker compose down`. Inspect the service with `docker compose ps` and the local health path. The CI workflow uses a disposable runner database. GitHub Actions verifies the Linux Docker build, local Compose startup and protected container startup with a Render-style port and host.
 
 ## Encrypted local recovery drill
 

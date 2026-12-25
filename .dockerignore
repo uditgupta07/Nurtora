@@ -22,6 +22,7 @@
 !web/app/**
 !web/public/
 !web/public/**
+web/public/ocr/**
 !web/tests/
 !web/tests/**
 **/.env*

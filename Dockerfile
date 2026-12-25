@@ -4,6 +4,9 @@ WORKDIR /build/web
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
+# Fetch and verify pinned model assets before the offline build.
+COPY web/prepare-ocr.mjs web/prepare-produce.mjs ./
+RUN node prepare-ocr.mjs
 COPY web/ ./
 COPY server/recipes.json /build/server/recipes.json
 RUN --network=none npm test && npm run build && test -s out/index.html

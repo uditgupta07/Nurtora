@@ -4,6 +4,10 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Docker client build
+
+- GitHub Actions run 51835568249 failed during offline asset preparation. The client stage now prepares pinned dependencies before network isolation and excludes local OCR caches. Verified a cold asset fetch, a second preparation with fetch blocked, 42 Node tests and the production export with all five model shards. Linux container checks run on GitHub Actions.
+
 ## Family preferences, learning and visits
 
 - Settings separates personal choices from child-specific profile and video controls. A birth date correction below two revokes video consent. Six new activities include adaptations and optional notes. Playback awaits curated, reviewed content.
