@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import Field
 
 from .auth import Code, Input, Name, cookie, limit
+from . import bookings
 from .catalogue import check_link
 from .storage import (
     CARE_CATEGORIES,
@@ -198,6 +199,14 @@ def validate_fields(data, kind):
             check(isinstance(value, str), "Use text for this field.", 422)
         if key in {"dark", "large", "reduce", "done", "memoryEnabled", "allowRemote"}:
             check(isinstance(value, bool), "Choose yes or no.", 422)
+        if kind == "preferences" and key in {
+            "taskNotices",
+            "visitNotices",
+            "careNotices",
+        }:
+            check(type(value) is bool, "Choose on or off.", 422)
+        if kind == "preferences" and key == "units":
+            check(value in ("Metric", "Imperial"), "Choose measurement units.", 422)
         if key == "icon":
             check(isinstance(value, str) and value in KINDS, "Unrecognized icon.", 422)
         if key == "mealSlot":
@@ -334,6 +343,34 @@ def check_profile(fields):
                 "Choose a feeding method.",
                 422,
             )
+        elif key == "videoConsent":
+            check(type(value) is bool, "Choose whether to allow videos.", 422)
+        elif key == "videoMinutes":
+            check(
+                type(value) is int and value in (5, 10, 15, 20),
+                "Choose a viewing limit.",
+                422,
+            )
+        elif key == "videoGoal":
+            check(
+                value
+                in (
+                    "Language",
+                    "Movement",
+                    "Social interaction",
+                    "Sensory exploration",
+                    "Problem solving",
+                    "Daily living",
+                ),
+                "Choose a learning goal.",
+                422,
+            )
+        elif key == "videoLanguage":
+            check(
+                value in ("English", "Hindi", "Tamil", "Bengali", "Marathi", "Kannada"),
+                "Choose a video language.",
+                422,
+            )
         elif key == "shareEmergency":
             check(isinstance(value, bool), "Choose whether to share the contact.", 422)
         else:
@@ -405,6 +442,8 @@ def store_child(db, family, id, name, dob, profile):
         "Choose a birth date from age 0 through 18.",
         422,
     )
+    if today.year - int(dob[:4]) - (stamp()[5:10] < dob[5:]) < 2:
+        profile.pop("videoConsent", None)
     if not str(profile.get("emergency") or "").strip():
         profile.pop("shareEmergency", None)
     allergies = profile.pop("allergies", [])
@@ -563,6 +602,16 @@ def validate_record(kind, title, data, at):
     check(valid_date(at, True), "Use YYYY-MM-DDTHH:mm in India time.", 422)
     check(title.strip(), "Please add a title.", 422)
     validate_fields(data, "record")
+    if "cancelled" in data and kind == "appointment":
+        check(type(data["cancelled"]) is bool, "Choose a valid appointment state.", 422)
+    if "remindBefore" in data:
+        check(
+            kind in {"appointment", "booking"}
+            and type(data["remindBefore"]) is int
+            and data["remindBefore"] in bookings.LEADS,
+            "Select a reminder time.",
+            422,
+        )
     bounds = {"kg": (0.1, 500), "cm": (10, 275), "headCm": (1, 150)}
     for flag in ("skipped", "autoPlay"):
         if flag in data:
@@ -620,6 +669,7 @@ def validate_record(kind, title, data, at):
 
 
 class RoutineItem(Input):
+    remindBefore: Literal[-1, 0, 15, 30, 60, 1440] = -1
     id: str | None = None
     kind: Literal["task", "appointment"] = "task"
     autoPlay: bool = False
@@ -649,6 +699,7 @@ def routine_rows(db, child, day):
            AND at BETWEEN ? AND ?""",
             (child, day + "T00:00", day + "T23:59"),
         )
+        if row["kind"] != "appointment" or not json.loads(row["data"]).get("cancelled")
     }
 
 
@@ -689,14 +740,20 @@ def create_routine(payload: Routine, req: Request):
         for item in payload.items:
             at = payload.day + "T" + item.time
             check(record_access(item.kind, role, True, True, categories))
-            data = item.model_dump(exclude={"id", "kind", "title", "time"})
+            data = item.model_dump(
+                exclude={"id", "kind", "title", "time", "remindBefore"}
+            )
             if item.kind == "appointment":
                 check(
                     item.id is None and not item.mealSlot and not item.autoPlay,
                     "Edit existing appointments in Calendar.",
                     422,
                 )
-                data = {"assignee": item.assignee, "subtitle": item.subtitle}
+                data = {
+                    "assignee": item.assignee,
+                    "subtitle": item.subtitle,
+                    "remindBefore": item.remindBefore,
+                }
             else:
                 check(
                     not (item.autoPlay and item.mealSlot), "Choose play or a meal.", 422
@@ -780,6 +837,8 @@ def new_record(payload: Record, req: Request):
             )
         )
         at = payload.at or stamp()
+        if payload.kind == "booking":
+            payload.data = bookings.request_slot(db, payload.childId, at, payload.data)
         data = validate_record(payload.kind, payload.title, payload.data, at)
         if payload.kind == "growth":
             check_growth(db, payload.childId, at, payload.data)
@@ -839,6 +898,7 @@ def editable(db, cookie_value, id, expected):
 def change_record(id: str, payload: RecordPatch, req: Request):
     with session(req.app.state.db) as db:
         user, family, role, row = editable(db, cookie(req), id, payload.revision)
+        check(row["kind"] != "booking", "Use the simulated booking controls.")
         title, at = payload.title or row["title"], payload.at or row["at"]
         previous = json.loads(row["data"])
         merged = previous | (payload.data or {})
@@ -862,7 +922,8 @@ def change_record(id: str, payload: RecordPatch, req: Request):
 @router.delete("/records/{id}")
 def remove_record(id: str, req: Request, revision: str | None = None):
     with session(req.app.state.db) as db:
-        user, _, _, _ = editable(db, cookie(req), id, revision)
+        user, _, _, row = editable(db, cookie(req), id, revision)
+        check(row["kind"] != "booking", "Cancel through simulated bookings.")
         db.execute("DELETE FROM records WHERE id=?", (id,))
         audit(db, user, "entry.deleted")
         return state(db, cookie(req))
@@ -1093,4 +1154,14 @@ def leave(req: Request):
         db.execute("DELETE FROM members WHERE family=? AND user=?", (family, user))
         db.execute("UPDATE users SET active_family=NULL WHERE id=?", (user,))
         audit(db, user, "member.left")
+        return state(db, cookie(req))
+
+
+@router.patch("/bookings/{id}")
+def parent_decision(id: str, payload: bookings.Decision, req: Request):
+    with session(req.app.state.db) as db:
+        user, _, role, row = editable(db, cookie(req), id, payload.revision)
+        check(role in {"owner", "parent"})
+        bookings.decide(db, row, payload, operator=False)
+        audit(db, user, "booking." + payload.action)
         return state(db, cookie(req))

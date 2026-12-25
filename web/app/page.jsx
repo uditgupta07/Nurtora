@@ -406,11 +406,13 @@ export default function App() {
               path === "subscription" ||
               path.startsWith("messages/") ||
               path === "records" ||
+              path.startsWith("bookings/") ||
               path.startsWith("records/") ||
               path.startsWith("children/") ||
               path.startsWith("members/"))) ||
             ([403, 404].includes(e.status) &&
               (path === "records" ||
+                path.startsWith("bookings/") ||
                 path.startsWith("records/") ||
                 path.startsWith("messages/") ||
                 path === "subscription" ||
@@ -625,6 +627,10 @@ export default function App() {
     log: (kind, item, at, defaults) => {
       if (!(item ? allowed(kind) : editable(kind))) {
         toast("Your family has limited access to this care category.");
+        return;
+      }
+      if (kind === "booking") {
+        go("Experts");
         return;
       }
       setMsg("");

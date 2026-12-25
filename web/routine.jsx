@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ArrowUp, ArrowDown, Copy, Plus } from "lucide-react";
-import { Modal, Field, Badge, FlexibleFeeds } from "./ui";
+import { Modal, Field, Badge, FlexibleFeeds, VisitReminder } from "./ui";
 import { clock, dateLabel } from "./model.mjs";
 import { dayMeals, dayPlay } from "./library";
 import {
@@ -53,11 +53,13 @@ function payload({
   subtitle,
   assignee,
   mealSlot,
+  remindBefore,
   autoPlay,
 }) {
   return {
     id,
     kind,
+    ...(kind === "appointment" ? { remindBefore: remindBefore ?? -1 } : {}),
     title: title.trim(),
     time,
     icon,
@@ -407,6 +409,14 @@ function Editor({ ctx, day, mode, close }) {
                         value={row.title}
                         onChange={(e) => update(row, { title: e.target.value })}
                       />
+                      {row.type === "appointment" && (
+                        <VisitReminder
+                          value={row.remindBefore}
+                          onChange={(remindBefore) =>
+                            update(row, { remindBefore })
+                          }
+                        />
+                      )}
                       {row.type === "feed" && ctx.canRead("feed") && (
                         <label className="field">
                           Meal planner

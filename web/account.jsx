@@ -1,3 +1,4 @@
+import { VideoPreferences } from "./videos.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Relationship, Measurement, CareDetails } from "./profileFields";
 import { currentMilk, milkChoices } from "./feeding.mjs";
@@ -334,6 +335,16 @@ export function Preferences({ ctx, onDone, setup = false }) {
             <Field label="Region" name="region" defaultValue={p.region} />
           </div>
           <Field
+            label="Growth measurement units"
+            name="units"
+            options={["Metric", "Imperial"]}
+            defaultValue={p.units || "Metric"}
+          />
+          <small>
+            Metric uses kilograms and centimetres. Imperial uses pounds and
+            inches.
+          </small>
+          <Field
             label="Budget"
             name="budget"
             options={["Flexible", "Budget-friendly"]}
@@ -467,14 +478,22 @@ export function Profile({ ctx, person, onDone }) {
             <Measurement
               name="height"
               label="Height"
-              units={["cm", "in"]}
+              units={
+                ctx.state.user.preferences.units === "Imperial"
+                  ? ["in", "cm"]
+                  : ["cm", "in"]
+              }
               dob={birth}
               today={ctx.today}
             />
             <Measurement
               name="weight"
               label="Weight"
-              units={["kg", "lb"]}
+              units={
+                ctx.state.user.preferences.units === "Imperial"
+                  ? ["lb", "kg"]
+                  : ["kg", "lb"]
+              }
               dob={birth}
               today={ctx.today}
             />
@@ -683,7 +702,7 @@ export function Onboard(ctx) {
   );
 }
 export function Switcher(ctx) {
-  const [edit, set] = useState(null);
+  const [edit, set] = useState(ctx.editChild || null);
   return (
     <Modal
       title={
@@ -782,6 +801,7 @@ export function Switcher(ctx) {
   );
 }
 export function SettingsPage(ctx) {
+  const [editing, setEditing] = useState(null);
   const gemini = ctx.state.playProvider === "gemini";
   const consent = gemini ? "allowGemini" : "allowRemote";
   const {
@@ -793,7 +813,39 @@ export function SettingsPage(ctx) {
     p = user.preferences;
   return (
     <>
-      <Head title="Settings" sub="Your account and privacy controls" />
+      <Head
+        title="Settings"
+        sub="Account preferences apply to you across children."
+      />
+      {editing && (
+        <Switcher {...ctx} editChild={editing} close={() => setEditing(null)} />
+      )}
+      <div className="pair topAlign">
+        <section className="panel stack">
+          <h2>Child settings · {ctx.child.name}</h2>
+          <p>
+            {ageLabel(ctx.months)} old · Your relationship:{" "}
+            {ctx.child.relationship || "Not set"}
+          </p>
+          {ctx.parent && (
+            <small>
+              Current feeding: {ctx.child.profile.feedingMethod || "Not set"}.
+              Edit birth date, feeding, diet and allergies for this child. Your
+              relationship is private to you.
+            </small>
+          )}
+          <button
+            className="btn secondary"
+            onClick={() => setEditing(ctx.child)}
+          >
+            {ctx.parent
+              ? "Edit child and relationship"
+              : "Edit my relationship"}
+          </button>
+        </section>
+        <VideoPreferences ctx={ctx} />
+      </div>
+      <h2>Account settings</h2>
       <div className="pair topAlign">
         <div className="panel stack">
           <h2>Adult profile</h2>
@@ -804,6 +856,25 @@ export function SettingsPage(ctx) {
           />
         </div>
         <div className="stack">
+          <div className="panel stack">
+            <h2>In-app reminders</h2>
+            <small>
+              Applies to your account. Check Nurtora while open, in India time.
+              Turning a category off keeps the calendar entries.
+            </small>
+            {Object.entries({
+              taskNotices: "Routine tasks",
+              visitNotices: "Appointments and simulated bookings",
+              careNotices: "Other reminders",
+            }).map(([k, label]) => (
+              <Toggle
+                key={k}
+                label={label}
+                on={p[k] !== false}
+                onChange={(v) => prefs({ [k]: v })}
+              />
+            ))}
+          </div>
           <div className="panel stack">
             <h2>Appearance</h2>
             {Object.entries({

@@ -46,6 +46,185 @@ class TestWorkspace(unittest.TestCase):
     def demo(self, client=None):
         return self.ok((client or self.c).post("/api/demo", json={}))
 
+    def test_booking_lifecycle_and_permissions(self):
+        child = self.demo()["children"][0]["id"]
+        first = "2035-05-01T09:00"
+        second = "2035-05-01T11:30"
+
+        def book(at=first, client=self.c, who=child, **extra):
+            return client.post(
+                "/api/records",
+                json=dict(
+                    kind="booking",
+                    childId=who,
+                    at=at,
+                    title="Simulated booking",
+                    data=dict(
+                        expert="baby",
+                        demo=True,
+                        topic="Fictional visit",
+                        remindBefore=15,
+                        **extra,
+                    ),
+                ),
+            )
+
+        def find(state, at):
+            return next(
+                r for r in state["records"] if r["kind"] == "booking" and r["at"] == at
+            )
+
+        self.assertEqual(book(status="accepted").status_code, 403)
+        b = find(self.ok(book()), first)
+        self.assertEqual(b["data"]["status"], "requested")
+        other = self.client()
+        sibling = self.demo(other)["children"][0]["id"]
+        self.assertEqual(book(first, other, sibling).status_code, 409)
+        route = "/api/bookings/" + b["id"]
+        operator = "/api/admin/bookings/" + b["id"]
+
+        def act(action, admin=False, **kw):
+            return self.c.patch(
+                operator if admin else route,
+                json={"revision": b["revision"], "action": action, **kw},
+                headers=self.headers if admin else {},
+            )
+
+        self.assertEqual(act("accept").status_code, 403)
+        self.assertEqual(act("confirm", True).status_code, 403)
+        self.assertIn(
+            self.c.patch(
+                operator, json=dict(action="accept", revision=b["revision"])
+            ).status_code,
+            [401, 403],
+        )
+        self.assertEqual(
+            self.c.delete(
+                "/api/records/" + b["id"] + "?revision=" + b["revision"]
+            ).status_code,
+            403,
+        )
+        guest = self.client()
+        self.demo(guest)
+        code = self.ok(
+            self.c.post("/api/invite", json=dict(role="caregiver", childId=child))
+        )["inviteCode"]
+        shared = self.ok(guest.post("/api/join", json={"code": code}))
+        self.assertFalse(
+            any(r["kind"] in {"booking", "growth"} for r in shared["records"])
+        )
+        self.assertEqual(book(second, guest).status_code, 403)
+        self.assertIn(
+            guest.patch(
+                route, json=dict(action="cancel", revision=b["revision"])
+            ).status_code,
+            [403, 404],
+        )
+        self.assertEqual(
+            guest.patch(
+                "/api/children/" + child,
+                json=dict(revision="x", profile=dict(videoConsent=True)),
+            ).status_code,
+            403,
+        )
+        queue = self.ok(act("propose", True, at=second))["bookings"]
+        self.assertNotIn("Fictional visit", str(queue))
+        self.assertEqual(book(second).status_code, 409)
+        self.assertEqual(act("confirm").status_code, 409)
+        b = find(self.ok(self.c.get("/api/state")), first)
+        self.assertEqual(b["data"]["status"], "reschedule proposed")
+        b = find(self.ok(act("confirm")), second)
+        self.assertEqual(b["data"]["status"], "rescheduled")
+        self.assertEqual(b["data"]["remindBefore"], 15)
+        self.assertEqual(act("complete", True).status_code, 409)
+        with patch("server.bookings.stamp", return_value="2036-01-01T00:00"):
+            self.ok(act("complete", True))
+        b = find(self.ok(self.c.get("/api/state")), second)
+        self.assertEqual(b["data"]["status"], "completed")
+        self.assertEqual(act("cancel").status_code, 409)
+        for decision in ("decline", "accept"):
+            b = next(
+                r
+                for r in self.ok(book())["records"]
+                if r["kind"] == "booking" and r["data"].get("status") == "requested"
+            )
+            route = "/api/bookings/" + b["id"]
+            operator = "/api/admin/bookings/" + b["id"]
+            self.ok(act(decision, True))
+            b = next(
+                r
+                for r in self.ok(self.c.get("/api/state"))["records"]
+                if r["id"] == b["id"]
+            )
+            self.assertEqual(
+                b["data"]["status"], "declined" if decision == "decline" else "accepted"
+            )
+        cancelled = next(
+            r for r in self.ok(act("cancel"))["records"] if r["id"] == b["id"]
+        )
+        self.assertEqual(cancelled["data"]["status"], "cancelled")
+        self.ok(book())
+
+    def test_screen_preferences_and_notice_validation(self):
+        from .storage import stamp
+
+        self.demo()
+        state = self.ok(
+            self.c.post(
+                "/api/children",
+                json=dict(
+                    name="Sample", dob="2022-01-01", profile=dict(allergies=["Milk"])
+                ),
+            )
+        )
+        child = next(c for c in state["children"] if c["name"] == "Sample")
+
+        def change(**kwargs):
+            return self.c.patch(
+                "/api/children/" + child["id"],
+                json=dict(revision=child["revision"], **kwargs),
+            )
+
+        for bad in (
+            dict(videoConsent=1),
+            dict(videoMinutes=12),
+            dict(videoLanguage="unknown"),
+        ):
+            self.assertEqual(change(profile=bad).status_code, 422)
+        state = self.ok(
+            change(
+                profile=dict(
+                    videoConsent=True,
+                    videoMinutes=10,
+                    videoLanguage="Hindi",
+                    videoGoal="Language",
+                )
+            )
+        )
+        self.assertEqual(change(profile=dict(videoConsent=False)).status_code, 409)
+        child = next(c for c in state["children"] if c["name"] == "Sample")
+        self.assertTrue(child["profile"]["videoConsent"])
+        self.assertEqual(child["profile"]["allergies"], ["Milk"])
+        younger = self.ok(change(dob=stamp()[:10]))
+        self.assertFalse(
+            next(c for c in younger["children"] if c["name"] == "Sample")[
+                "profile"
+            ].get("videoConsent")
+        )
+        for lead in (-1, 0, 30, 1440, True, -5, 90):
+            response = self.c.post(
+                "/api/records",
+                json=dict(
+                    kind="appointment",
+                    childId=child["id"],
+                    title="Sample appointment",
+                    data=dict(remindBefore=lead),
+                ),
+            )
+            self.assertEqual(
+                response.status_code, 200 if lead in (-1, 0, 30, 1440) else 422
+            )
+
     def test_label_camera_and_worker_policy_are_scoped(self):
         page = self.c.get("/").headers
         self.assertEqual(page["permissions-policy"], "camera=(self), geolocation=()")

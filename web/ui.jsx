@@ -1,3 +1,4 @@
+import { displayMeasure, metricMeasure, measures } from "./measurements.mjs";
 import { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -219,17 +220,25 @@ export function Pending({ children, className = "btn", onClick, ...props }) {
     </button>
   );
 }
-export function details(r) {
+export function details(r, units) {
+  const measurement = (k) => {
+    const { value, unit } = displayMeasure(k, r.data[k], units);
+    return value + " " + unit;
+  };
   let d = r.data;
   return [
     d.skipped ? "Skipped" : "",
+    r.kind === "appointment" && d.cancelled && "Cancelled",
     d.assignee,
+    !d.cancelled &&
+      d.remindBefore > 0 &&
+      "In-app reminder " + duration(d.remindBefore) + " before",
     d.subtitle,
     d.ml && d.ml + " ml",
     d.minutes && duration(d.minutes),
-    d.kg && d.kg + " kg",
-    d.cm && (r.kind === "growth" ? "Length / height " : "") + d.cm + " cm",
-    d.headCm && "Head circumference " + d.headCm + " cm",
+    d.kg && measurement("kg"),
+    d.cm && (r.kind === "growth" ? "Length / height " : "") + measurement("cm"),
+    d.headCm && "Head circumference " + measurement("headCm"),
     d.amount && "₹" + d.amount,
     d.note,
   ]
@@ -255,7 +264,9 @@ export function List({ items, ctx, empty = "No entries yet.", dated = true }) {
                   {r.noteReaders.length ? "Selected readers" : "Parents only"}
                 </small>
               )}
-              {details(r) && <small>{details(r)}</small>}
+              {details(r, ctx.state.user.preferences.units) && (
+                <small>{details(r, ctx.state.user.preferences.units)}</small>
+              )}
             </span>
           </button>
           {["task", "reminder"].includes(r.kind) && <Done r={r} ctx={ctx} />}
@@ -404,6 +415,36 @@ function NoteAudience({ ctx, readers, change }) {
     </fieldset>
   );
 }
+export function VisitReminder({ value = -1, onChange }) {
+  return (
+    <label className="field">
+      In-app visit reminder
+      <select
+        name="remindBefore"
+        {...(onChange
+          ? { value, onChange: (e) => onChange(Number(e.target.value)) }
+          : { defaultValue: value })}
+      >
+        {[
+          [-1, "No reminder"],
+          [0, "At the start"],
+          [15, "15 minutes before"],
+          [30, "30 minutes before"],
+          [60, "1 hour before"],
+          [1440, "1 day before"],
+        ].map(([n, label]) => (
+          <option key={n} value={n}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <small>
+        India time. Shown in Nurtora when open, subject to each adult’s reminder
+        settings.
+      </small>
+    </label>
+  );
+}
 export function Entry({ ctx, entry, onClose }) {
   const { item: r, kind, at, defaults } = entry,
     d = r?.data || defaults || {},
@@ -417,6 +458,7 @@ export function Entry({ ctx, entry, onClose }) {
     isEvent = upcoming.includes(kind);
   const [busy, setBusy] = useState(false);
   const readOnly = !ctx.canWrite(kind, r);
+  const [units] = useState(ctx.state.user.preferences.units);
   const dateOnly = kind === "growth" && d.dateOnly;
   const [noteReaders, setReaders] = useState(undefined);
   const [invalidMeasurement, warn] = useState(false);
@@ -424,6 +466,8 @@ export function Entry({ ctx, entry, onClose }) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)),
       data = flexible ? {} : { ...d };
+    if (kind === "appointment" && !d.cancelled)
+      data.remindBefore = Number(f.remindBefore);
     if (kind === "growth" && d.dateOnly) f.at += "T00:00";
     if (kind === "growth" && !f.kg && !f.cm && !f.headCm) {
       warn(true);
@@ -440,7 +484,11 @@ export function Entry({ ctx, entry, onClose }) {
       "temperature",
     ])
       if (k in f) {
-        if (f[k]) data[k] = Number(f[k]);
+        if (f[k])
+          data[k] =
+            kind === "growth" && measures[k]
+              ? metricMeasure(k, f[k], units, d[k])
+              : Number(f[k]);
         else data[k] = null;
       }
     for (let k of ["note", "since", "questions", "assignee", "subtitle"])
@@ -524,6 +572,12 @@ export function Entry({ ctx, entry, onClose }) {
               Add any measurements you have. Leave the others blank.
             </small>
           )}
+          {kind === "appointment" &&
+            (d.cancelled ? (
+              <strong>Cancelled in Calendar. Reminders are off.</strong>
+            ) : (
+              <VisitReminder value={d.remindBefore ?? (r ? 0 : -1)} />
+            ))}
           {(kind === "appointment" || kind === "reminder") && (
             <small>
               Shared on your family calendar.{" "}
@@ -564,33 +618,20 @@ export function Entry({ ctx, entry, onClose }) {
           {kind === "growth" && (
             <>
               <div className="measurementInputs" onInput={() => warn(false)}>
-                <Field
-                  label="Weight (kg)"
-                  name="kg"
-                  type="number"
-                  step=".01"
-                  min=".1"
-                  max="500"
-                  defaultValue={d.kg}
-                />
-                <Field
-                  label="Length / height (cm)"
-                  name="cm"
-                  type="number"
-                  min="10"
-                  max="275"
-                  step=".1"
-                  defaultValue={d.cm}
-                />
-                <Field
-                  label="Head circumference (cm)"
-                  name="headCm"
-                  type="number"
-                  min="1"
-                  max="150"
-                  step=".1"
-                  defaultValue={d.headCm}
-                />
+                {Object.entries(measures).map(([key, { label }]) => {
+                  const { unit, value } = displayMeasure(key, d[key], units);
+                  return (
+                    <Field
+                      key={key}
+                      name={key}
+                      label={label + " (" + unit + ")"}
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      defaultValue={value}
+                    />
+                  );
+                })}
               </div>
               {invalidMeasurement && (
                 <p role="alert" className="danger">
@@ -694,6 +735,30 @@ export function Entry({ ctx, entry, onClose }) {
             </button>
           )}
         </fieldset>
+        {r && kind === "appointment" && !readOnly && !d.cancelled && (
+          <button
+            type="button"
+            className="link danger"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                !confirm(
+                  "Cancel this calendar entry and its reminder for everyone? History will keep the entry. No message will be sent.",
+                )
+              )
+                return;
+              setBusy(true);
+              const result = await ctx.patch(r.id, {
+                revision: r.revision,
+                data: { cancelled: true },
+              });
+              setBusy(false);
+              if (result) onClose();
+            }}
+          >
+            Cancel appointment
+          </button>
+        )}
         {r && !readOnly && (
           <button
             type="button"

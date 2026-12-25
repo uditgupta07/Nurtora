@@ -1,3 +1,4 @@
+import { activeVisit } from "./reminders.mjs";
 import { useState, useEffect } from "react";
 import { Documents, Growth, VisitSummary } from "./health";
 import {
@@ -111,7 +112,13 @@ export function Timeline(ctx) {
       Object.hasOwn(kinds, r.kind) &&
       (kind === "all" || r.kind === kind) &&
       r.at.startsWith(day) &&
-      (r.title + " " + r.author + " " + details(r))
+      (
+        r.title +
+        " " +
+        r.author +
+        " " +
+        details(r, ctx.state.user.preferences.units)
+      )
         .toLowerCase()
         .includes(q.toLowerCase()),
   );
@@ -262,10 +269,17 @@ export function Calendar(ctx) {
       </>
     );
   const week = Array.from({ length: 7 }, (_, i) => move(day, i - 3));
-  const all = ctx.records.filter((r) => upcoming.includes(r.kind)).reverse(),
+  const all = ctx.records
+      .filter((r) => upcoming.includes(r.kind) && activeVisit(r))
+      .reverse(),
     items = all.filter((r) => r.at.startsWith(day));
   const next = all.filter(
-    (r) => !r.data.done && !r.data.skipped && r.at >= now(),
+    (r) =>
+      !r.data.done &&
+      !r.data.skipped &&
+      r.at >= now() &&
+      (r.kind !== "booking" ||
+        ["accepted", "rescheduled"].includes(r.data.status)),
   );
   return (
     <>
@@ -463,6 +477,9 @@ export function Reports(ctx) {
       feed: "Feeds",
       diaper: "Diapers",
       activity: "Activities",
+      task: "Routine items completed",
+      appointment: "Appointments",
+      ...(ctx.parent ? { booking: "Simulated bookings" } : {}),
       lesson: "Lessons",
       food: "Foods tried",
       ...(ctx.parent ? { growth: "Growth logs", expense: "Expenses" } : {}),
@@ -483,22 +500,46 @@ export function Reports(ctx) {
     days = range(0),
     prev = range(-span);
   const forDays = (ds) =>
-    ctx.records.filter((r) => ds.includes(r.at.slice(0, 10)));
+    ctx.records.filter(
+      (r) =>
+        r.childId === ctx.child.id &&
+        Object.hasOwn(labels, r.kind) &&
+        ds.includes(r.at.slice(0, 10)) &&
+        !(r.kind === "appointment" && r.data.cancelled) &&
+        !(
+          r.kind === "booking" &&
+          (r.data.cancelled ||
+            ["declined", "cancelled"].includes(r.data.status))
+        ),
+    );
   const current = forDays(days),
     tot = summary(current),
-    before = summary(forDays(prev));
+    prevRows = forDays(prev),
+    before = summary(prevRows);
   const points = days.map(
       (d) => summary(current.filter((r) => r.at.startsWith(d)))[key],
     ),
     peak = Math.max(1, ...points);
-  const format = (v, k = key) =>
-    k === "sleep"
-      ? duration(v)
-      : k === "expense"
-        ? "₹" + v.toLocaleString("en-IN")
-        : v;
+  const format = (v, k = key, rows = current) =>
+    !v && !rows.some((r) => r.kind === k)
+      ? "Not logged"
+      : k === "sleep"
+        ? duration(v)
+        : k === "expense"
+          ? "₹" + v.toLocaleString("en-IN")
+          : v;
+  const dayLabel = (i) =>
+    format(
+      points[i],
+      key,
+      current.filter((r) => r.at.startsWith(days[i])),
+    );
   const barLabel = (value) =>
-    key === "sleep" ? duration(value).replace(" ", "") : format(value);
+    !value
+      ? "–"
+      : key === "sleep"
+        ? duration(value).replace(" ", "")
+        : format(value);
   const visible = current.filter(
     (r) => r.kind === key && (!selected || r.at.startsWith(selected)),
   );
@@ -530,12 +571,32 @@ export function Reports(ctx) {
               }}
             />
             <Field
+              label="Start date"
+              type="date"
+              min={move(end, -365)}
+              max={end}
+              value={days[0]}
+              onChange={(e) => {
+                const start = e.target.value;
+                if (start && start <= end && start >= move(end, -365)) {
+                  setSpan(1 + (Date.parse(end) - Date.parse(start)) / 86400000);
+                  set(null);
+                }
+              }}
+            />
+            <Field
               label="End date"
               type="date"
               value={end}
               max={ctx.today}
               onChange={(e) => {
-                setEnd(e.target.value || ctx.today);
+                const next = e.target.value || ctx.today;
+                if (next > ctx.today) return;
+                if (next >= days[0] && next <= move(days[0], 365))
+                  setSpan(
+                    1 + (Date.parse(next) - Date.parse(days[0])) / 86400000,
+                  );
+                setEnd(next);
                 set(null);
               }}
             />
@@ -545,7 +606,7 @@ export function Reports(ctx) {
               <h2>{labels[key]} by day</h2>
               <strong aria-live="polite">{format(tot[key])}</strong>
               <small>
-                Previous {span} days · {format(before[key])}
+                Previous {span} days · {format(before[key], key, prevRows)}
               </small>
             </div>
             <label className="field noPrint">
@@ -575,10 +636,8 @@ export function Reports(ctx) {
               <button
                 key={d}
                 aria-pressed={selected === d}
-                title={dateLabel(d) + " · " + format(points[i])}
-                aria-description={
-                  dateLabel(d, true) + " · " + format(points[i])
-                }
+                title={dateLabel(d) + " · " + dayLabel(i)}
+                aria-description={dateLabel(d, true) + " · " + dayLabel(i)}
                 onClick={() => set(selected === d ? null : d)}
               >
                 {span < 15 && <small>{barLabel(points[i])}</small>}{" "}
@@ -591,19 +650,32 @@ export function Reports(ctx) {
             <small>
               {selected ? (
                 <button className="link" onClick={() => set(null)}>
-                  {dateLabel(selected)} ·{" "}
-                  {format(points[days.indexOf(selected)])} ×
+                  {dateLabel(selected)} · {dayLabel(days.indexOf(selected))} ×
                 </button>
-              ) : points.some(Boolean) ? (
+              ) : current.some((r) => r.kind === key) ? (
                 "Select a day to see its entries."
               ) : (
-                "No entries for this period."
+                "Not logged for this date range."
               )}
             </small>
             {span > 7 && (
               <small className="scrollHint">Scroll for more dates →</small>
             )}
           </div>
+          {key === "task" && (
+            <p>
+              {tot.task} completed out of{" "}
+              {current.filter((r) => r.kind === "task").length} scheduled.{" "}
+              {
+                current.filter((r) => r.kind === "task" && r.data.skipped)
+                  .length
+              }{" "}
+              skipped. Unrecorded completions are not logged.
+            </p>
+          )}
+          {key === "appointment" && (
+            <small>Calendar entries only. Attendance is not inferred.</small>
+          )}
           <Why />
           {key === "growth" && ctx.parent && (
             <button
@@ -651,7 +723,7 @@ export function Reports(ctx) {
             <List
               ctx={ctx}
               items={visible}
-              empty="No entries here yet. Choose another day or date range."
+              empty="Not logged for this date range."
             />
           ) : visible.length ? (
             visible.map((r) => (
@@ -678,14 +750,18 @@ import { ActiveSleep } from "./sleep";
 export function Health(ctx) {
   const [all, setAll] = useState(false);
   const p = ctx.child.profile,
-    logs = ctx.records.filter((r) =>
-      ["observation", "growth", "appointment", "vaccine"].includes(r.kind),
+    logs = ctx.records.filter(
+      (r) =>
+        !r.data.cancelled &&
+        ["observation", "growth", "appointment", "vaccine"].includes(r.kind),
     ),
     observations = logs.filter((r) => r.kind === "observation"),
     checkups = ctx.records
       .filter(
         (r) =>
-          (r.kind === "appointment" && r.at.slice(0, 10) >= ctx.today) ||
+          (r.kind === "appointment" &&
+            !r.data.cancelled &&
+            r.at.slice(0, 10) >= ctx.today) ||
           (r.kind === "reminder" &&
             r.data.careType === "checkup" &&
             !r.data.done),
@@ -1231,6 +1307,7 @@ export function Family(ctx) {
       .filter(
         (r) =>
           ["task", "appointment"].includes(r.kind) &&
+          !r.data.cancelled &&
           !r.data.done &&
           !r.data.skipped,
       )

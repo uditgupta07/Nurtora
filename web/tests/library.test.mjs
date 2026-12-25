@@ -13,7 +13,7 @@ import renderer from "react-dom/server";
 const require = createRequire(import.meta.url);
 const { transformSync } = require("next/dist/build/swc");
 const components = new Set(
-  ["ui", "commercial", "library", "sleep", "label-scan"].map(
+  ["ui", "commercial", "library", "sleep", "label-scan", "videos"].map(
     (key) => new URL("../" + key + ".jsx", import.meta.url).href,
   ),
 );
@@ -509,4 +509,49 @@ test("Budget changes, withdrawal and allergies invalidate pins, favourites and w
   p.child.profile.allergies = [];
   p.state.recipes = p.state.recipes.filter((x) => x.costBand !== "Higher");
   check(false);
+});
+
+test("Learning defaults off, requires age and parent opt-in and exposes no player", () => {
+  function screen(months, videoConsent, parent = true) {
+    const p = model(months, {
+      videoConsent,
+      videoGoal: "Movement",
+      videoLanguage: "Hindi",
+      videoMinutes: 10,
+    });
+    return renderer.renderToStaticMarkup(
+      React.createElement(lib.Learning, { ...p, parent }),
+    );
+  }
+  assert.match(screen(23, true), /Under two/);
+  assert.doesNotMatch(screen(23, true), /Allow reviewed videos/);
+  assert.doesNotMatch(
+    screen(24, true, false),
+    /Allow reviewed videos|Viewing limit/,
+  );
+  assert.match(screen(24, false), /Allow reviewed videos/);
+  assert.doesNotMatch(screen(24, false), /Viewing limit/);
+  const html = screen(24, true);
+  assert.match(html, /Movement .* Videos unavailable/);
+  assert.match(html, /Viewing limit/);
+  assert.doesNotMatch(html, /<iframe|youtube\.com|<video/i);
+});
+test("new play ideas include guided steps, safety and an accessible alternative in their age band", () => {
+  for (const id of [
+    "sound-turn",
+    "mirror-slow",
+    "wave-game",
+    "cloth",
+    "sequence",
+    "laundry",
+  ]) {
+    const item = Array.from({ length: 80 }, (_, month) =>
+      lib.dayPlay(model(month), id),
+    ).find((item) => item.id === id);
+    assert.ok(
+      item?.materials && item.steps.length && item.safety && item.alternative,
+      id,
+    );
+    assert.notEqual(lib.dayPlay(model(item.max + 1), id)?.id, id);
+  }
 });

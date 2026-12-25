@@ -6,6 +6,7 @@ import {
   pantryMatch,
   bestMatch,
 } from "./ingredients.mjs";
+import { VideoPreferences } from "./videos.jsx";
 import LabelScan from "./label-scan.jsx";
 import { ingredientText, assessLabel } from "./label.mjs";
 import React, { useState, useEffect, useRef } from "react";
@@ -1711,6 +1712,114 @@ const playIdeas = [
     ],
     "Choose a fictional topic and let either person pass.",
   ],
+  [
+    "sound-turn",
+    "Two sounds, one turn",
+    "Language",
+    Ear,
+    0,
+    35,
+    3,
+    "Your voices",
+    "Notice how a conversation can include pauses.",
+    [
+      "Settle together in a supported position.",
+      "Repeat a gentle sound your child makes.",
+      "Pause for any response and take turns.",
+    ],
+    "Keep your voice soft and stop at signs of discomfort.",
+    "Mirror a look or gesture instead of a sound.",
+  ],
+  [
+    "mirror-slow",
+    "Slow-motion mirrors",
+    "Movement",
+    Hand,
+    6,
+    95,
+    4,
+    "A comfortable clear space",
+    "Explore movement together.",
+    [
+      "Sit facing each other with support as needed.",
+      "Open and close your hands slowly.",
+      "Let your child choose the next movement.",
+    ],
+    "Keep within comfortable reach. Never pull limbs.",
+    "Use a blink or a small finger movement.",
+  ],
+  [
+    "wave-game",
+    "Choose a greeting",
+    "Social interaction",
+    Smile,
+    6,
+    143,
+    4,
+    "A familiar adult",
+    "Try a greeting that feels comfortable.",
+    [
+      "Offer a wave and a smile.",
+      "Wait for a response without asking for eye contact.",
+      "Let your child lead the next greeting.",
+    ],
+    "Respect a choice to stop or move away.",
+    "Offer a spoken greeting or a nod instead of waving.",
+  ],
+  [
+    "cloth",
+    "Soft and smooth",
+    "Sensory exploration",
+    Leaf,
+    6,
+    71,
+    4,
+    "Two large clean towels",
+    "Explore differences in texture.",
+    [
+      "Keep both towels in your hands.",
+      "Offer a corner for a brief touch.",
+      "Describe the textures and pause for a preference.",
+    ],
+    "Keep fabric away from the face. Avoid loose threads.",
+    "Describe the towels or show their colours without touching.",
+  ],
+  [
+    "sequence",
+    "What comes next?",
+    "Problem solving",
+    Eye,
+    12,
+    227,
+    6,
+    "A familiar routine",
+    "Think through an order together.",
+    [
+      "Name two steps from getting ready.",
+      "Ask which comes first and act it out.",
+      "For older children, invite another way to organise the steps.",
+    ],
+    "Use pretend actions away from stairs or hot surfaces.",
+    "Offer two choices and accept a point, sign or look.",
+  ],
+  [
+    "laundry",
+    "Laundry partners",
+    "Daily living",
+    Heart,
+    24,
+    227,
+    7,
+    "Clean shirts",
+    "Share a household job.",
+    [
+      "Choose two clean shirts.",
+      "Match sleeves or fold side by side.",
+      "Decide together where to put them.",
+    ],
+    "Stay together, away from machines, cords and detergents.",
+    "Sit together and let your child direct your hands verbally or with gestures.",
+  ],
 ].map(
   (
     [
@@ -1725,6 +1834,7 @@ const playIdeas = [
       why,
       steps,
       safety,
+      alternative,
     ],
     i,
   ) => ({
@@ -1739,6 +1849,9 @@ const playIdeas = [
     why,
     steps,
     safety,
+    alternative:
+      alternative ||
+      "Adapt this together. Demonstrate one step at a time, offer seated support, and accept a look, sound or gesture instead of a movement or word.",
     tone: colors[i % 4],
   }),
 );
@@ -1822,6 +1935,8 @@ function LogPlay({ p, item, close, choose, alternate }) {
         <strong>Stay close</strong> · {item.safety} Pause if your child needs a
         break.
       </p>
+      <h3>Another way to join in</h3>
+      <p>{item.alternative}</p>
       {p.months < 24 && <Reference source={playSource} />}
       {p.months < 60 && <Reference source={screen} />}
       {done ? (
@@ -1884,7 +1999,8 @@ export function Development(p) {
       : filtered;
   useEffect(() => {
     setSelected(options.find((item) => item.id === p.focus) || null);
-  }, [p.focus, p.child.id]);
+    setCategory("All");
+  }, [p.focus, p.child.id, p.months]);
   return (
     <div className="lib">
       <div className="lib-bar">
@@ -1958,7 +2074,7 @@ export function Development(p) {
             title="Learning library"
             icon={BookOpen}
             tone="honey"
-            meta="Short stories and hands-on lessons"
+            meta="Off-screen lessons and Learning Videos"
             action={() => p.go("Learning")}
           />
         </section>
@@ -2455,7 +2571,7 @@ export function Learning(p) {
     offered[0];
   useEffect(() => {
     setItem(offered.find((l) => l.id === p.focus) || null);
-  }, [p.focus, p.child.id]);
+  }, [p.focus, p.child.id, p.months]);
   return (
     <div className="lib">
       <div className="lib-bar">
@@ -2465,6 +2581,7 @@ export function Learning(p) {
           Play ideas
         </button>
       </div>
+      <VideoPreferences ctx={p} />
       {next && (
         <Feature
           src="/book.webp"

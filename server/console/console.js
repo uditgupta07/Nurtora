@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const pages = [
   "Overview",
   "Accounts",
+  "Demo bookings",
   "Recipes",
   "Review queue",
   "Sources",
@@ -182,10 +183,47 @@ function render() {
     info.append(
       node(
         "p",
-        "Plans are simulated. No payment provider is connected. All times are shown in India Standard Time. Child records and conversation text stay out of this console.",
+        "Plans are simulated. No payment provider is connected. All times are shown in India Standard Time. The booking desk shows sample slots and status without names, topics or conversation text.",
       ),
       button("Refresh metrics", () => call("/overview")),
     );
+  }
+  if (active === "Demo bookings") {
+    const card = box("Simulated booking desk");
+    card.append(
+      node(
+        "p",
+        "Demo profiles only. No consultation or message is delivered. Times are in IST.",
+      ),
+      button("Refresh requests", () => call("/overview")),
+    );
+    for (const b of s.bookings) {
+      const decide = (action, at) =>
+        call("/bookings/" + b.id, { action, at, revision: b.revision });
+      const controls = [];
+      if (b.status === "requested")
+        controls.push(button("Accept", () => decide("accept")));
+      if (["requested", "reschedule proposed"].includes(b.status))
+        controls.push(button("Decline", () => decide("decline")));
+      if (["accepted", "rescheduled"].includes(b.status))
+        controls.push(button("Mark completed", () => decide("complete")));
+      line(
+        card,
+        b.expert + " / " + b.status,
+        b.at + (b.proposed ? " proposed " + b.proposed : ""),
+        ...controls,
+      );
+      if (!b.proposed) {
+        const dateInput = field("New date", "day", null, b.at.slice(0, 10));
+        dateInput.querySelector("input").type = "date";
+        form(
+          card,
+          "Propose new time",
+          [dateInput, field("Sample slot", "time", b.hours)],
+          ({ day, time }) => decide("propose", day + "T" + time),
+        );
+      }
+    }
   }
   if (active === "Accounts") {
     const card = box("Latest 150 verified accounts");

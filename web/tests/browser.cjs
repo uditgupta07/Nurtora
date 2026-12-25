@@ -196,6 +196,7 @@ async function run() {
     dob.setMonth(dob.getMonth() - 8);
     await p.locator("[name=dob]").fill(dob.toISOString().slice(0, 10));
     await p.locator("[name=relationship]").selectOption("Father");
+    await p.locator("[name=feedingMethod]").selectOption("Both");
     await click("Add child");
     await ready();
     await click("Suggest a routine");
@@ -206,7 +207,46 @@ async function run() {
     await p.reload();
     await ready();
     await exists("0 of 5 done");
-    await click("Settings");
+    await click("Log breastfeed");
+    await click("Save feeding");
+    await close();
+    await visit("Development");
+    await click("Try it together");
+    await input("Playtime note").fill("Synthetic observation");
+    await click("Log playtime");
+    await close();
+    await visit("Calendar");
+    await click("Appointment");
+    await p.locator("dialog [name=title]").fill("Family visit");
+    await p.locator("[name=remindBefore]").selectOption("30");
+    await click("Save appointment");
+    await close();
+    await visit("Reports");
+    for (const [key, text] of Object.entries({
+      feed: "Breastfeeding",
+      activity: "Synthetic observation",
+      appointment: "Family visit",
+      task: "0 completed out of 5",
+    })) {
+      await p.locator(".chartHead select").selectOption(key);
+      await exists(text);
+    }
+    const today = (await import("../model.mjs")).now().slice(0, 10);
+    await p.getByLabel("Start date").fill(today);
+    assert.equal(await p.locator(".bars button").count(), 1);
+    await p.locator(".chartHead select").selectOption("appointment");
+    await p.getByText("Family visit", { exact: true }).first().click();
+    p.once("dialog", (d) => d.accept());
+    await click("Cancel appointment");
+    await close();
+    await p
+      .locator(".chartHead strong")
+      .filter({ hasText: "Not logged" })
+      .waitFor();
+    console.log(
+      "PASS onboarding, routine, feeding, development, calendar and report",
+    );
+    await visit("Settings");
     const exportFile = p.waitForEvent("download");
     await p.getByText("Export my data (JSON)").click();
     assert.match((await exportFile).suggestedFilename(), /nurtora-.*json/);

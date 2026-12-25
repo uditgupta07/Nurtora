@@ -4,6 +4,9 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Separated account preferences from child settings and added parent-controlled Learning Videos preferences with an unavailable state and six new guided activities.
+- Added simulated booking decisions, parent confirmation, optional India-time visit reminders, calendar cancellations and date-filtered care reports.
+
 - Added local kitchen photo recognition, correction and confirmation before recipe matching. Food label checks now quote potential concerns by age and allergy profile, separate possible cross-contact, and accept optional panel values.
 
 - Expanded the collection to 32 sample recipes across four age groups. Each edition now includes cost, texture, allergen tags and choking precautions. Budget-friendly mode keeps only lower-cost options throughout meal planning.

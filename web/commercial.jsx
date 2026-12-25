@@ -15,7 +15,8 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import { Field, Head, Modal, Pending } from "./ui";
+import { Field, Head, Modal, Pending, VisitReminder } from "./ui";
+import { activeVisit } from "./reminders.mjs";
 import { clock, dateLabel, move, now } from "./model.mjs";
 
 // Synthetic directory. These are fictional service roles, never credentialed individuals.
@@ -77,19 +78,30 @@ const experts = [
   hours,
 }));
 
+const decide = (ctx, booking, action, extra = {}) =>
+  ctx.mutate(
+    "bookings/" + booking.id,
+    { action, revision: booking.revision, ...extra },
+    "PATCH",
+  );
 function Schedule({ ctx, expert, booking, close }) {
   const [day, setDay] = useState(
     booking?.at.slice(0, 10) || move(ctx.today, 1),
   );
   const [time, setTime] = useState(booking?.at.slice(11, 16) || "");
   const [topic, setTopic] = useState(booking?.data.topic || "");
+  const [lead, setLead] = useState(-1);
   const occupied = ctx.state.records.filter(
-    (r) => r.kind === "booking" && r.id !== booking?.id && !r.data.cancelled,
+    (r) =>
+      r.kind === "booking" &&
+      activeVisit(r) &&
+      (r.childId === ctx.child.id || r.data.expert === expert.id),
   );
   const slots = expert.hours.filter(
     (hour) =>
-      !occupied.some((r) => r.at === day + "T" + hour) &&
-      day + "T" + hour > now(),
+      !occupied.some((r) =>
+        [r.at, r.data.proposed].includes(day + "T" + hour),
+      ) && day + "T" + hour > now(),
   );
   const at = day + "T" + time;
   async function reserve() {
@@ -101,20 +113,25 @@ function Schedule({ ctx, expert, booking, close }) {
       expert: expert.id,
       topic: topic.trim(),
       demo: true,
-      subtitle: "Demo · " + expert.languages,
+      remindBefore: lead,
     };
     const result = booking
-      ? await ctx.patch(booking.id, { at, data })
-      : await ctx.save("booking", "Demo · " + expert.title, data, at);
+      ? await decide(ctx, booking, "request", { at })
+      : await ctx.save(
+          "booking",
+          "Simulated booking · " + expert.title,
+          data,
+          at,
+        );
     if (result) {
       close();
-      ctx.toast("Demo saved to your calendar");
+      ctx.toast("Simulated request saved");
     }
   }
   return (
     <Modal title={expert.title} onClose={close}>
       <div className="stack commercial">
-        <strong>Fictional profile · Credentials unverified</strong>
+        <strong>Demo profile · Simulated booking</strong>
         <p>
           {expert.about} {expert.languages}
         </p>
@@ -122,7 +139,7 @@ function Schedule({ ctx, expert, booking, close }) {
           Local scheduling demo only. No professional is contacted, no call will
           take place and there is no charge.
         </p>
-        <h3>Available dates · IST</h3>
+        <h3>Sample availability · IST</h3>
         <div className="commercial-dates">
           {Array.from({ length: 7 }, (_, i) => move(ctx.today, i + 1)).map(
             (d) => (
@@ -155,16 +172,19 @@ function Schedule({ ctx, expert, booking, close }) {
             <small>No slots left on this date. Pick another day.</small>
           )}
         </div>
-        <Field
-          label="Question for your visit (optional)"
-          area
-          maxLength={300}
-          placeholder="Use a fictional example"
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-        />
+        {!booking && <VisitReminder value={lead} onChange={setLead} />}
+        {!booking && (
+          <Field
+            label="Question for your visit (optional)"
+            area
+            maxLength={300}
+            placeholder="Use a fictional example"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          />
+        )}
         <Pending disabled={!slots.includes(time)} onClick={reserve}>
-          {booking ? "Update demo booking" : "Book demo slot"}
+          {booking ? "Request different time" : "Request demo slot"}
         </Pending>
       </div>
     </Modal>
@@ -172,22 +192,35 @@ function Schedule({ ctx, expert, booking, close }) {
 }
 function Visit({ ctx, booking, choose }) {
   const expert = experts.find((item) => item.id === booking.data.expert);
-  const past = booking.at < now();
+  const status = booking.data.status || "requested";
   const [feedback, setFeedback] = useState(booking.data.feedback || "");
   const [cancel, setCancel] = useState(false);
   return (
     <div className="commercial-visit">
       <h3>{booking.title}</h3>
+      <strong>Simulated booking · {status}</strong>
+      {status === "reschedule proposed" && (
+        <div className="stack">
+          <p>
+            Proposed time: {dateLabel(booking.data.proposed, true)} at{" "}
+            {clock(booking.data.proposed)} IST. Your calendar stays at the
+            original time until you accept.
+          </p>
+          <Pending onClick={() => decide(ctx, booking, "confirm")}>
+            Accept proposed time
+          </Pending>
+        </div>
+      )}
       <p>
         {dateLabel(booking.at, true)} · {clock(booking.at)} IST
       </p>
       {booking.data.topic && <small>{String(booking.data.topic)}</small>}
-      {past ? (
+      {status === "completed" ? (
         <div className="stack">
           <Field
             label="How was the booking demo?"
             area
-            maxLength={500}
+            maxLength={300}
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
           />
@@ -196,8 +229,8 @@ function Visit({ ctx, booking, choose }) {
             disabled={!feedback.trim() || feedback === booking.data.feedback}
             onClick={async () => {
               if (
-                await ctx.patch(booking.id, {
-                  data: { feedback: feedback.trim() },
+                await decide(ctx, booking, "feedback", {
+                  feedback: feedback.trim(),
                 })
               ) {
                 setFeedback(feedback.trim());
@@ -210,12 +243,12 @@ function Visit({ ctx, booking, choose }) {
               : "Save local feedback"}
           </Pending>
         </div>
-      ) : cancel ? (
+      ) : !activeVisit(booking) ? null : cancel ? (
         <div className="row">
           <Pending
             className="link danger"
             onClick={async () => {
-              if (await ctx.remove(booking.id))
+              if (await decide(ctx, booking, "cancel"))
                 ctx.toast("Demo booking cancelled");
             }}
           >
@@ -248,8 +281,8 @@ export function Experts(ctx) {
   const bookings = ctx.records
     .filter((r) => r.kind === "booking")
     .sort((a, b) => a.at.localeCompare(b.at));
-  const upcoming = bookings.filter((r) => r.at >= now());
-  const history = bookings.filter((r) => r.at < now()).reverse();
+  const upcoming = bookings.filter(activeVisit);
+  const history = bookings.filter((r) => !activeVisit(r)).reverse();
   return (
     <div className="commercial">
       <Head
@@ -257,14 +290,14 @@ export function Experts(ctx) {
         sub={"Plan a visit for " + ctx.child.name}
       />
       <p className="commercial-note">
-        All profiles and times are fictional. This preview saves calendar
-        entries only. For immediate danger, call local emergency services,
-        including <a href="tel:112">112 in India</a>.
+        Demo profiles and simulated bookings only. No request reaches a
+        professional and no consultation takes place. For immediate danger, call
+        local emergency services, including <a href="tel:112">112 in India</a>.
       </p>
       {ctx.parent && upcoming.length > 0 && (
         <section className="panel">
           <div className="between">
-            <h2>Upcoming demos</h2>
+            <h2>Open simulated bookings</h2>
             <button className="link" onClick={() => ctx.go("Calendar")}>
               <CalendarDays size={17} />
               Calendar
@@ -284,7 +317,9 @@ export function Experts(ctx) {
               <expert.Icon size={23} />
             </span>
             <h3>{expert.title}</h3>
-            <small>Demo · {expert.languages}</small>
+            <small>Demo profile · {expert.languages}</small>
+            <p>Format · Simulated video appointment</p>
+            <small>Sample times in India · {expert.hours.join(", ")}</small>
             <p>{expert.about}</p>
             {ctx.parent && (
               <button className="link" onClick={() => choose({ expert })}>

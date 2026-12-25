@@ -102,6 +102,42 @@ async function test() {
         "1 item due",
     );
     assert.equal(await banner.count(), 0);
+    const visit = (
+      await post("records", {
+        childId: sibling.id,
+        kind: "appointment",
+        at: scheduled.slice(0, 11) + "09:15",
+        title: "Sample check-in",
+        data: { remindBefore: 15 },
+      })
+    ).records.find((r) => r.title === "Sample check-in");
+    await refresh();
+    await banner.getByText("1 item due for Sibling").waitFor();
+    await banner.getByText("Dismiss").click();
+    await page.reload();
+    await page.waitForSelector(".hero");
+    await select("Sibling");
+    await banner.waitFor({ state: "detached" });
+    const route = url + "/api/records/" + visit.id;
+    const changed = await page.request.patch(route, {
+      data: { revision: visit.revision, at: scheduled.slice(0, 11) + "09:10" },
+    });
+    assert.equal(changed.status(), 200);
+    await refresh();
+    await banner.getByText("1 item due for Sibling").waitFor();
+    const rev = (await changed.json()).records.find(
+      (r) => r.id === visit.id,
+    ).revision;
+    assert.equal(
+      (
+        await page.request.delete(
+          route + "?revision=" + encodeURIComponent(rev),
+        )
+      ).status(),
+      200,
+    );
+    await refresh();
+    await banner.waitFor({ state: "detached" });
     await page.clock.setFixedTime(new Date());
     await refresh();
     await select("Mira");
@@ -121,6 +157,14 @@ async function test() {
     assert.equal(joined.status(), 200);
     await guest.reload();
     await guest.locator(".dueNotice").waitFor();
+    await guest.evaluate(() => (location.hash = "Reports"));
+    await guest.locator(".chartHead select").waitFor();
+    assert.deepEqual(
+      await guest
+        .locator(".chartHead option")
+        .evaluateAll((nodes) => nodes.map((o) => o.value)),
+      ["task", "appointment"],
+    );
     const member = (await state()).family.members.find(
       (m) => m.role === "viewer",
     );

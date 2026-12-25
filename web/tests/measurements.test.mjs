@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { historyFor, plot } from "../measurements.mjs";
+import {
+  historyFor,
+  plot,
+  displayMeasure,
+  metricMeasure,
+} from "../measurements.mjs";
 
 const point = (at, data, kind = "growth") => ({
   kind,
@@ -35,4 +40,15 @@ test("Coincident growth entries and constant values yield finite coordinates", (
     { x: 50, y: 50 },
     { x: 50, y: 50 },
   ]);
+});
+
+test("imperial edits preserve original precision and convert new measurements", () => {
+  assert.equal(displayMeasure("cm", 25.4, "Imperial").value, 10);
+  assert.equal(metricMeasure("headCm", 16, "Imperial"), 40.64);
+  assert.equal(metricMeasure("kg", 10, "Imperial"), 4.5359);
+  const shown = displayMeasure("kg", 7.823, "Imperial");
+  assert.equal(
+    metricMeasure("kg", String(shown.value), "Imperial", 7.823),
+    7.823,
+  );
 });

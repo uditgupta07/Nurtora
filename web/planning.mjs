@@ -94,6 +94,7 @@ export function nextStep(ctx, activity, at) {
         r.at.startsWith(ctx.today) &&
         !r.data.done &&
         !r.data.skipped &&
+        !r.data.cancelled &&
         ["task", "reminder", "appointment"].includes(r.kind),
     )
     .sort((a, b) => a.at.localeCompare(b.at));
@@ -145,7 +146,10 @@ export function taskType(row) {
 export function dayRows(ctx, day) {
   return ctx.records
     .filter(
-      (r) => ["task", "appointment"].includes(r.kind) && r.at.startsWith(day),
+      (r) =>
+        ["task", "appointment"].includes(r.kind) &&
+        !(r.kind === "appointment" && r.data.cancelled) &&
+        r.at.startsWith(day),
     )
     .reverse();
 }

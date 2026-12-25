@@ -46,3 +46,24 @@ export function plot(history, key) {
     })),
   };
 }
+
+// Persist metric values. Reopening an entry must never round a stored value.
+export function displayMeasure(key, value, units) {
+  const imperial = units === "Imperial";
+  const factor = imperial ? (key === "kg" ? 0.45359237 : 2.54) : 1;
+  return {
+    unit: imperial ? (key === "kg" ? "lb" : "in") : measures[key].unit,
+    value:
+      value == null
+        ? undefined
+        : imperial
+          ? Number((value / factor).toFixed(2))
+          : Number(value),
+    factor,
+  };
+}
+export function metricMeasure(key, value, units, original) {
+  const displayed = displayMeasure(key, original, units);
+  if (displayed.value === Number(value)) return original;
+  return Number((Number(value) * displayed.factor).toFixed(4));
+}

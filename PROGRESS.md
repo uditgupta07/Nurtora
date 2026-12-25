@@ -4,6 +4,12 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Family preferences, learning and visits
+
+- Settings separates personal choices from child-specific profile and video controls. A birth date correction below two revokes video consent. Six new activities include adaptations and optional notes. Playback awaits curated, reviewed content.
+- Simulated requests use revision-checked parent and operator actions. Calendar reminders follow edits and cancellations in India time. Reports show scoped logs over up to 366 days and keep growth parent-only.
+- Twelve Chromium scripts passed, including synthetic onboarding, saved routine, milk log, play observation, calendar and report checks. Next production export passed. 42 Node tests passed. Python ran 78 tests with one optional Gemini dependency skip. Reminders require the app to be open. No external delivery or real appointment service.
+
 ## Kitchen photos and label assessments
 
 - Added local produce detection and printed-name recognition with explicit correction and confirmation. Inventory saves use existing feeding permissions. No recipe approvals or publishing rules changed.

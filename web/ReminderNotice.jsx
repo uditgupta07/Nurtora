@@ -1,3 +1,4 @@
+import { occurrence } from "./reminders.mjs";
 import { useEffect, useState } from "react";
 
 function read(key) {
@@ -19,14 +20,21 @@ export function ReminderNotice({ ctx, storageKey }) {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [storageKey]);
-  const occurrences = ctx.reminders.due.map((r) => r.id + "@" + r.at);
+  const occurrences = ctx.reminders.due.map(occurrence);
   const seen = new Set(hidden);
   const count = occurrences.filter((id) => !seen.has(id)).length;
   if (!count || ctx.page === "Notifications") return null;
   function dismiss() {
-    setHidden(occurrences);
+    const current = new Set(occurrences);
+    const merged = [
+      ...new Set(
+        [...read(storageKey), ...hidden].filter((id) => !current.has(id)),
+      ),
+      ...occurrences,
+    ].slice(-Math.max(1000, occurrences.length));
+    setHidden(merged);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(occurrences));
+      localStorage.setItem(storageKey, JSON.stringify(merged));
     } catch {} // Keep dismissal in memory when persistence is unavailable.
   }
   return (

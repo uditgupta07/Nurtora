@@ -64,6 +64,12 @@ export function summary(entries) {
     lesson: by("lesson").length,
     expense: sum("expense", "amount"),
     growth: by("growth").length,
+    task: by("task").filter((r) => r.data.done && !r.data.skipped).length,
+    appointment: by("appointment").filter((r) => !r.data.cancelled).length,
+    booking: by("booking").filter(
+      (r) =>
+        !r.data.cancelled && !["cancelled", "declined"].includes(r.data.status),
+    ).length,
     food: new Set(by("food").map((r) => r.title)).size,
   };
 }

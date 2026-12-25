@@ -23,7 +23,7 @@ The first visit sets up an isolated fictional family. Return in the same browser
 5. Ask Nora “What can we play today?” Then check the claim “Honey is safe for babies” in Myth checker. Look at the linked evidence and family explanation before choosing to share.
 6. Invite a caregiver from Family. By default the page shares only the selected child. Select any group of siblings or explicitly include all current and future children. Choose which care categories to share. The owner can cancel an unused code under **Pending invitations** using the reference shown when it was generated. Use another browser profile with a separate test account to redeem the code. Find **Edit access** beside an accepted caregiver or viewer to change the children or categories shared, then revoke access from the owner account.
 7. Open Health, enter a measurement and inspect the chart. Save a fictional sample in **Documents**. Try Print / PDF for a visit summary, then download the separate document folder. See the [Health walkthrough and key recovery notes](docs/HEALTH.md).
-8. Open Settings to change accessibility preferences, export a JSON copy or delete the account. On a phone the top-left menu holds secondary pages. The five main tabs stay at the bottom.
+8. In Settings, edit the selected child's profile and your relationship. Parents can opt into Learning Videos from age two. There are no reviewed links yet. Try the off-screen activities instead. Account options include Nora's language, accessibility, units, budget, reminders, export and account deletion. On a phone the top-left menu holds secondary pages. The five main tabs stay at the bottom.
 
 ## Portable setup
 
@@ -43,6 +43,10 @@ Set-Location ..
 
 On macOS or Linux use `python3.12 -m venv .venv` and `.venv/bin/python`. The API runs independently with `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000 --no-access-log`. For frontend changes keep it running and use `npm run dev` in web. Open [Next development mode](http://127.0.0.1:3000) and rebuild before using the launcher again. Use the same hostname for the whole session.
 
+In Calendar, add an appointment and choose an optional reminder. Notices use India time while Nurtora is open. Editing the time moves the reminder. Cancelling preserves the history entry. In Reports, select dates and a metric to see the underlying logs.
+
+For a simulated booking, request a sample time under Experts. Use the local admin console's **Demo bookings** tab to accept, decline or propose a different time. The parent must confirm a proposal under Experts. Confirmed slots appear in upcoming calendar exports and can trigger in-app reminders. Hosted demos have no operator console.
+
 The SQLite database and local admin key are created under `.local/`. Open the separate [admin console](http://127.0.0.1:8000/api/admin) and use the contents of `.local/admin-token` on this computer. Keep this credential private. See [API documentation](docs/API.md) and [interactive endpoints](http://127.0.0.1:8000/api/docs). The **Recipes** tab manages exact recipe versions. See the [review and withdrawal guide](docs/REVIEW.md) before changing the catalogue. Free-text editorial drafts stay separate from planner content.
 
 ## Verify
@@ -56,7 +60,7 @@ npm test
 npm run build
 ```
 
-Start the server in another terminal. For the optional browser suite install Playwright locally in web with `npm install --no-save --package-lock=false playwright`, run `npx playwright install chromium --only-shell`, then run `node tests/browser.cjs` followed by `node tests/family.cjs`, `node tests/onboarding.cjs`, `node tests/feeding.cjs`, `node tests/reminders.cjs`, `node tests/routines.cjs`, `node tests/health.cjs` and `node tests/usability.cjs`. Set NURTORA_TEST_URL only for a different loopback port. For the two-tab conflict check, start a disposable local instance with a temporary NURTORA_ADMIN_TOKEN and run `node tests/conflicts.cjs` from web with that same environment. Never use a real operator credential. This workspace already has a separate test runtime in the parent work directory.
+Start the server in another terminal. For the optional browser suite install Playwright locally in web with `npm install --no-save --package-lock=false playwright`, run `npx playwright install chromium --only-shell`, then run `node tests/browser.cjs` followed by `node tests/family.cjs`, `node tests/onboarding.cjs`, `node tests/feeding.cjs`, `node tests/reminders.cjs`, `node tests/settings.cjs`, `node tests/routines.cjs`, `node tests/health.cjs` and `node tests/usability.cjs`. Set NURTORA_TEST_URL only for a different loopback port. For the two-tab conflict check, start a disposable local instance with a temporary NURTORA_ADMIN_TOKEN and run `node tests/conflicts.cjs` from web with that same environment. Never use a real operator credential. This workspace already has a separate test runtime in the parent work directory.
 
 ## Integrations and scope
 

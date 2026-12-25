@@ -8,7 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api, dateLabel, clock } from "./model.mjs";
-import { historyFor, measures, plot } from "./measurements.mjs";
+import { displayMeasure, historyFor, measures, plot } from "./measurements.mjs";
 import { Field, Modal, details } from "./ui";
 
 function day(at) {
@@ -17,11 +17,16 @@ function day(at) {
 
 export function Growth({ ctx }) {
   const [key, select] = useState("kg");
-  const history = historyFor(ctx.records, key);
+  const units = ctx.state.user.preferences.units;
+  const history = historyFor(ctx.records, key).map((point) => ({
+    ...point,
+    value: displayMeasure(key, point.value, units).value,
+  }));
   const first = history[0],
     last = history.at(-1);
   const chart = plot(history, key);
-  const { label, unit } = measures[key];
+  const { label } = measures[key];
+  const { unit } = displayMeasure(key, null, units);
   const [expanded, expand] = useState(false);
   return (
     <section className="panel stack growthPanel" aria-label="Growth history">
@@ -605,7 +610,9 @@ export function VisitSummary({ ctx, logs }) {
                 </b>
                 {r.data.since && <p>First noticed · {r.data.since}</p>}
                 {r.data.questions && <p>Questions · {r.data.questions}</p>}
-                {details(r) && <p>{details(r)}</p>}
+                {details(r, ctx.state.user.preferences.units) && (
+                  <p>{details(r, ctx.state.user.preferences.units)}</p>
+                )}
               </div>
             ))}
           </section>

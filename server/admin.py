@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import Field
 
+from . import bookings
 from .auth import Input
 from .catalogue import LIBRARY, allow_samples, catalogue, snapshot, version
 from .nora_content import SOURCES
@@ -139,6 +140,7 @@ def console(db):
         "accounts": accounts,
         "issues": issues,
         "flags": rows("SELECT * FROM flags ORDER BY key"),
+        "bookings": bookings.operator_view(db),
         "recipes": catalogue(db, admin=True),
         "samplesAllowed": allow_samples(),
         "reviews": rows(
@@ -408,4 +410,16 @@ def triage(id: str, payload: Incident, req: Request):
             (id, payload.status, instant()),
         )
         audit(db, None, "admin.incident." + id[:8] + "." + payload.status)
+        return console(db)
+
+
+@router.patch("/bookings/{id}")
+def expert_decision(id: str, payload: bookings.Decision, req: Request):
+    authorize(req)
+    with session(req.app.state.db) as db:
+        row = db.execute(
+            "SELECT * FROM records WHERE id=? AND kind='booking'", (id,)
+        ).fetchone()
+        bookings.decide(db, row, payload, operator=True)
+        audit(db, None, "booking.demo." + payload.action)
         return console(db)

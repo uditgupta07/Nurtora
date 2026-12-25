@@ -85,6 +85,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Daily play ideas and instructions | Implemented | Age, duration, materials, difficulty, steps, purpose, adult participation, safety notes, alternatives, completion and feedback. |
 | Memory, recognition, language, rhythm, storytelling, sensory and movement activities | Implemented | Screen-free, household examples. Add wider sensory and memory-game coverage. |
 | Logic, creativity, real-world missions, emotions, social play and science | Implemented | Examples include shopping, listening, feelings and paper experiments. |
+| Learning Videos and off-screen play | Tested | Children under two see off-screen ideas. Parent opt-in, goal, language and limit are saved per older child. No player or reviewed links available. |
 | Demonstration videos and parent training video library | Planned | Curate, license and review optional age-appropriate videos. |
 | Fifteen learning categories | Implemented | Language, maths, science, nature, space, music, creativity, communication, feelings, logic, general knowledge, finance, digital literacy, personal safety and practical skills. |
 | Interactive lessons, print worksheets, parent-guided activities, games and quizzes | Implemented | Guided text, prompt reveal and print layout with English and Hindi versions. |
@@ -121,7 +122,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Owner control of individual notes | Tested | Create and edit with parents only, selected eligible caregivers or viewers, or all Daily care readers. API and browser tests cover scoped reads, handover, history, reports, exports, Nora exclusion, stale writes and withdrawal. Other record kinds retain their existing rules. |
 | Parent check-in, burnout education, stress resources and emotional support | In progress | Private wellbeing record, stress guidance and public resource links. Verify a full wellbeing path. |
 | Work-life planning, responsibilities, personal time, partner communication and referral pathways | In progress | Tasks, reminders and example conversations. Add local verified referral resources and dedicated planning tools. |
-| Daily, weekly and monthly reports for sleep, routines, nutrition variety, feeds and activities | In progress | Dashboard summaries and logged data. Verify dated reports and metric accuracy. |
+| Daily, weekly and monthly reports for sleep, routines, nutrition variety, feeds and activities | In progress | Date filters, role-scoped entries, routine completion and appointment counts tested. Attendance is never inferred. |
 | Learning, growth, expense and professional summaries | In progress | Growth chart, dated measurement list and role-scoped visit PDF tested. Other reports include basic counts. Additional professional report formats remain open. |
 | Interactive charts, filters, historical comparisons, personalization and PDF exports | In progress | Verify chart selection, print-to-PDF layout and comparisons against seeded and empty histories. |
 
@@ -156,7 +157,7 @@ Use this alongside [the phase log](../PROGRESS.md). Section numbers match the fo
 | Capability | Status | Evidence or next step |
 | --- | --- | --- |
 | Profiles for all six expert disciplines | Implemented | Fictional pediatrician, dietitian, psychologist, development, education and speech roles. |
-| Availability, booking, rescheduling, cancellation, consultation history and feedback | Implemented | Local simulation saved to the calendar. No professional contacted. |
+| Availability, booking, rescheduling, cancellation, consultation history and feedback | Tested | Operators can decline or propose a new time. Parent acceptance, revision checks, slot conflicts and in-app notices are covered. No professional contacted. |
 | Credential verification, real scheduling, secure messaging, video and consultation payments | Planned | Licensed directory, secure collaboration, payment and operational governance required. |
 | Configurable Free, ₹199 Premium and ₹399 Family plan previews, monthly and annual cycles | Implemented | Build-time price settings. All demo capabilities stay accessible. |
 | Basic versus extended AI usage, meal planning, activities, learning, reports and multi-family entitlements | Planned | Enforce server-side tier permissions after billing and care-access review. Keep emergency resources free. |
