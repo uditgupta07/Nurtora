@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Expanded the collection to 32 sample recipes across four age groups. Each edition now includes cost, texture, allergen tags and choking precautions. Budget-friendly mode keeps only lower-cost options throughout meal planning.
+
 - Added on-device English label scanning from camera or image files, editable transcriptions and potential allergy matches for the active child. No new storage or upload endpoint.
 
 - Added 13 Indian family meal drafts for ages 13 months through 18 years. Pantry ranking, diet and ingredient exclusions apply across the planner and linked routines. Age ranges and meal slots travel with the recipe through professional review.

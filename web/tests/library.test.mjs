@@ -326,13 +326,13 @@ test("Family plans cover older profiles and respect both dates of an edition", (
   }
   assert.deepEqual(lib.dayMeals(model(228)), []);
   const p = model(35);
-  assert.equal(lib.dayMeals(p)[0].id, "ragi");
+  assert.equal(lib.dayMeals(model(23))[0].id, "ragi");
   assert.ok(
     lib
       .dayMeals(p, "2027-01-20")
       .every((x) => x.minMonths <= 35 && x.maxMonths >= 36),
   );
-  assert.deepEqual(lib.dayMeals(model(13), "2026-12-19"), []);
+  assert.deepEqual(lib.dayMeals(model(12), "2026-12-19"), []);
 });
 test("Every ingredient is classified and family exclusions apply to pinned recipes", () => {
   const p = model(80, { diet: "Non-vegetarian" });
@@ -419,4 +419,94 @@ test("Label checker follows feeding permissions", () => {
     );
     assert.equal(html.includes("Check a food label"), access);
   }
+});
+
+test("Recipe groups follow completed months and never preview solids early", () => {
+  for (const [age, stage] of [
+    [5, ""],
+    [6, "6–8 months"],
+    [8, "6–8 months"],
+    [9, "9–11 months"],
+    [11, "9–11 months"],
+    [12, "12–23 months"],
+    [23, "12–23 months"],
+    [24, "2 years and older"],
+    [227, "2 years and older"],
+    [228, ""],
+  ]) {
+    const p = model(age, {}, { budget: "Budget-friendly" });
+    assert.equal(lib.recipeStage(age), stage);
+    const meals = lib.dayMeals(p);
+    assert.equal(meals.length, stage ? 3 : 0);
+    assert.ok(
+      meals.every(
+        (x) =>
+          x.minMonths <= age && x.maxMonths >= age && x.costBand === "Lower",
+      ),
+    );
+    if (stage)
+      assert.ok(meals.some((x) => lib.recipeStage(x.minMonths) === stage));
+  }
+  const p = model(5);
+  p.state.recipes.forEach((x) => (x.published = true));
+  p.records.push({
+    kind: "task",
+    at: "2027-01-20T13:00",
+    data: { mealSlot: "Lunch" },
+  });
+  assert.deepEqual(lib.dayMeals(p, "2027-01-20"), []);
+  assert.equal(
+    resolveMeals(p, lib.dayMeals, lib.dayPlay)[0].data.subtitle,
+    "Follow your family’s plan",
+  );
+});
+test("Budget changes, withdrawal and allergies invalidate pins, favourites and weekly groceries", () => {
+  const p = model(40);
+  const recipe = p.state.recipes.find((x) => x.id === "paneer");
+  recipe.published = true;
+  const ref = { recipe: recipe.id, recipeVersion: recipe.version };
+  p.records.push(
+    { kind: "inventory", data: { items: recipe.ingredients } },
+    { kind: "favorite", data: ref },
+    { kind: "plan", data: { ...ref, day: p.today, slot: "Lunch" } },
+    { kind: "task", at: p.today + "T12:00", data: { mealSlot: "Lunch" } },
+  );
+  function check(visible) {
+    const meals = lib.dayMeals(p);
+    assert.equal(
+      meals.some((x) => x.id === "paneer" && x.pinned),
+      visible,
+    );
+    assert.equal(
+      lib.weeklyIngredients(p, p.today).includes("Pasteurised paneer"),
+      visible,
+    );
+    const html = renderer.renderToStaticMarkup(
+      React.createElement(lib.Nutrition, p),
+    );
+    assert.ok(html.includes("Favourites (" + Number(visible) + ")"));
+    assert.equal(html.includes(recipe.title), visible);
+    assert.equal(
+      resolveMeals(p, lib.dayMeals, lib.dayPlay)
+        .at(-1)
+        .data.subtitle.includes(recipe.title),
+      visible,
+    );
+  }
+  check(true);
+  for (const budget of ["Budget-friendly", "budget friendly"]) {
+    p.state.user.preferences.budget = budget;
+    check(false);
+    for (let i = 14; i <= 20; i++)
+      assert.ok(
+        lib.dayMeals(p, "2026-12-" + i).every((x) => x.costBand === "Lower"),
+      );
+  }
+  p.state.user.preferences.budget = "Flexible";
+  check(true);
+  p.child.profile.allergies = ["milk"];
+  check(false);
+  p.child.profile.allergies = [];
+  p.state.recipes = p.state.recipes.filter((x) => x.costBand !== "Higher");
+  check(false);
 });

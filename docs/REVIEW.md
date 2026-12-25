@@ -1,13 +1,13 @@
 # Recipe review and withdrawal
 
-The local build includes 21 unreviewed examples for fictional profiles. The release controls were tested with a temporary reviewer identity and disposable storage. **No professional has signed off on the included recipes.** A configured token alone cannot establish anyone’s qualifications.
+The local build includes 32 unreviewed examples for fictional profiles. The release controls were tested with a temporary reviewer identity and disposable storage. **No professional has signed off on the included recipes.** A configured token alone cannot establish anyone’s qualifications.
 
 ## What families can see
 
 | Status | Planner behaviour |
 | --- | --- |
 | Unsubmitted sample | Visible in demo mode when the sample switch is on. Labelled as a sample. |
-| Pending, needs revision, rejected or changed | Unavailable. This includes changes to the ingredients, preparation, source, caution, age bounds, meal slots or audience. |
+| Pending, needs revision, rejected or changed | Unavailable. This includes changes to the ingredients, preparation, source, caution, age bounds, meal slots, audience, texture, choking precautions, allergen tags or cost band. |
 | Approved | Held for an explicit operator release. |
 | Published | The exact matching edition is available, subject to the existing profile and date filters. Its detail page shows the recorded review date. |
 | Withdrawn | Unavailable even with samples enabled. A fresh submission, independent approval and operator action are required for a new release. |
@@ -17,7 +17,7 @@ Set `NURTORA_RECIPE_MODE=published` on the server before startup to enforce publ
 ## Operator workflow
 
 1. Work on a trusted local server with fictional data. Open [Operations](http://127.0.0.1:8000/api/admin) using the private local operator token described in [README](../README.md).
-2. Under **Recipes**, expand an entry. Check its audience, source, ingredients, preparation and version. Choose **Send for review** to freeze a copy. The sample leaves the planner at submission.
+2. Under **Recipes**, expand an entry. Check its audience, slots, source, ingredients, allergen tags, preparation, texture, choking precautions, approximate household cost and version. The updated metadata changes the version of every existing example. Previously submitted editions need fresh review before publication. Choose **Send for review** to freeze a copy. The sample leaves the planner at submission.
 3. Use **Review queue** to request changes or reject the entry with a reason. For a revision, edit [the source catalogue](../server/recipes.json), check the ingredient filters and tests, restart the server and submit the changed version. Keep the recipe ID stable. Ordinary free-text drafts cannot be published as recipes.
 4. Leave reviewer credentials unset until the reviewer’s qualifications and scope are verified. Approval requires a separate reviewer credential, configured name and written note for the exact submitted version. See [API](API.md). No credentials are included in the archive.
 5. After sign-off, return to **Recipes**, enter the publication note and choose **Publish version**. The operator can subsequently use **Withdraw version** with a reason. Check **Decision history** for the recorded actions and version.

@@ -1,6 +1,4 @@
 {
-  "audience": "6–12 months · India · ready for solids",
-  "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
   "recipes": [
     {
       "id": "banana",
@@ -14,7 +12,18 @@
         "UNICEF India · infant diet examples, p. 5",
         "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
       ],
-      "method": "Wash and peel a very ripe banana. Remove strings. Mash the soft flesh until there are no firm pieces. Serve fresh."
+      "method": "Wash and peel a very ripe banana. Remove strings. Mash the soft flesh until there are no firm pieces. Serve fresh.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth, soft mash",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "khichdi",
@@ -30,7 +39,21 @@
         "National Health Mission · complementary foods",
         "https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=53"
       ],
-      "method": "Rinse rice and split dal well. Wash, peel and dice the carrot. Simmer together in clean water until the rice and dal break down and the carrot crushes easily. Mash thoroughly with a little cooking water."
+      "method": "Rinse rice and split dal well. Wash, peel and dice the carrot. Simmer together in clean water until the rice and dal break down and the carrot crushes easily. Mash thoroughly with a little cooking water.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Moist mash with no firm grains",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [
+        "Moong dal"
+      ],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "roots",
@@ -45,7 +68,18 @@
         "NHS · root vegetable mash",
         "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/root-vegetable-mash/"
       ],
-      "method": "Wash and peel both roots. Chop and boil the carrot first, then add the sweet potato. Cook until both vegetables crush easily. Drain and blend or mash smooth."
+      "method": "Wash and peel both roots. Chop and boil the carrot first, then add the sweet potato. Cook until both vegetables crush easily. Drain and blend or mash smooth.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth vegetable mash",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "apple",
@@ -59,7 +93,19 @@
         "UNICEF India · infant diet examples, p. 5",
         "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
       ],
-      "method": "Wash, peel and core an apple. Remove every seed. Steam chopped pieces until completely soft, then mash smoothly with a fork. Never offer hard apple pieces."
+      "method": "Wash, peel and core an apple. Remove every seed. Steam chopped pieces until completely soft, then mash smoothly with a fork. Never offer hard apple pieces.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth, stewed fruit",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Moderate",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "palak",
@@ -76,7 +122,22 @@
         "UNICEF India · infant diet examples, p. 5",
         "https://www.unicef.org/india/hi/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
       ],
-      "method": "Wash and rinse the rice and split toor dal. Simmer in clean water until very soft. Add thoroughly washed, finely chopped spinach and cook through. Blend with a little sunflower oil until no coarse leaves remain."
+      "method": "Wash and rinse the rice and split toor dal. Simmer in clean water until very soft. Add thoroughly washed, finely chopped spinach and cook through. Blend with a little sunflower oil until no coarse leaves remain.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth mash without leaf strands",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [
+        "Toor dal",
+        "Sunflower"
+      ],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "papaya",
@@ -90,7 +151,19 @@
         "National Health Mission · complementary foods",
         "https://nhm.gov.in/images/pdf/Nutrition/MAA-training-material/IYCF%20Training%20module.pdf#page=53"
       ],
-      "method": "Wash a fully ripe papaya. Remove skin and every seed. Mash the soft flesh to a smooth texture, checking for any firm pieces. Serve fresh."
+      "method": "Wash a fully ripe papaya. Remove skin and every seed. Mash the soft flesh to a smooth texture, checking for any firm pieces. Serve fresh.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Soft, seedless mash",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "avocado",
@@ -105,7 +178,19 @@
         "NHS · avocado & banana",
         "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/smashed-avocado-and-banana/"
       ],
-      "method": "Wash the fruit. Peel a ripe banana and scoop out soft avocado flesh, discarding the stone. Mash both together until smooth. Serve fresh."
+      "method": "Wash the fruit. Peel a ripe banana and scoop out soft avocado flesh, discarding the stone. Mash both together until smooth. Serve fresh.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth fruit mash",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Higher",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "egg",
@@ -121,14 +206,29 @@
         "NHS · scrambled egg",
         "https://www.nhs.uk/best-start-in-life/baby/recipes-and-meal-ideas/scrambled-egg/"
       ],
-      "method": "Use only after egg and dairy have each been tolerated. Whisk egg with a little pasteurised whole milk. Stir in a pan with unsalted vegetable oil spread until firmly cooked through with no liquid egg. Mash finely. Check every spread ingredient."
+      "method": "Use only after egg and dairy have each been tolerated. Whisk egg with a little pasteurised whole milk. Stir in a pan with unsalted vegetable oil spread until firmly cooked through with no liquid egg. Mash finely. Check every spread ingredient.",
+      "minMonths": 6,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Finely mashed, fully cooked curds",
+      "audience": "6 to 11 months · India · ready for solids",
+      "costBand": "Moderate",
+      "allergens": [
+        "Egg",
+        "Milk"
+      ],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
     },
     {
       "id": "ragi",
       "title": "Banana ragi porridge",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 35,
-      "audience": "13 months to 35 months · India",
+      "audience": "12 to 35 months · India",
       "slots": [
         "Breakfast"
       ],
@@ -143,14 +243,18 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Whisk ragi flour into cool water. Stir over heat until thoroughly cooked and smooth. Fold in mashed ripe banana and cool before serving.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Smooth, spoonable porridge",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "lauki",
       "title": "Soft lauki moong khichdi",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 35,
-      "audience": "13 months to 35 months · India",
+      "audience": "12 to 35 months · India",
       "slots": [
         "Lunch",
         "Dinner"
@@ -167,14 +271,20 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Wash the rice and dal. Peel, deseed and grate the gourd. Simmer everything in water until very soft. Mash together and cool.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft, moist mash",
+      "costBand": "Lower",
+      "allergens": [
+        "Moong dal"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "poha",
       "title": "Carrot poha",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 227,
-      "audience": "13 months to 18 years · India",
+      "audience": "12 months to 18 years · India",
       "slots": [
         "Breakfast"
       ],
@@ -190,14 +300,20 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Rinse and soften the rice flakes. Cook finely grated carrot in oil with a splash of water until tender. Stir in the poha and steam until soft. Break up clumps.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft flakes without clumps",
+      "costBand": "Lower",
+      "allergens": [
+        "Sunflower"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "upma",
       "title": "Palak suji upma",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 227,
-      "audience": "13 months to 18 years · India",
+      "audience": "12 months to 18 years · India",
       "slots": [
         "Breakfast",
         "Dinner"
@@ -214,14 +330,21 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Wash and finely chop spinach. Cook in oil until soft. Add water, bring to a simmer and stir in semolina gradually. Cook thoroughly, stirring to keep it smooth.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Smooth, moist semolina",
+      "costBand": "Lower",
+      "allergens": [
+        "Wheat",
+        "Sunflower"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "dahi",
       "title": "Carrot dahi rice",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 227,
-      "audience": "13 months to 18 years · India",
+      "audience": "12 months to 18 years · India",
       "slots": [
         "Lunch",
         "Dinner"
@@ -238,14 +361,20 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Cook rice and finely grated carrot in water until soft. Mash lightly, cool promptly, stir in fresh chilled curd and serve immediately.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Creamy, soft grains",
+      "costBand": "Lower",
+      "allergens": [
+        "Milk"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "masoor",
       "title": "Tomato masoor dal with rice",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 227,
-      "audience": "13 months to 18 years · India",
+      "audience": "12 months to 18 years · India",
       "slots": [
         "Lunch",
         "Dinner"
@@ -262,14 +391,20 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Rinse the lentils and rice separately. Simmer lentils with peeled, finely chopped tomato until tender and mash. Serve over freshly cooked soft rice.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft rice with mashed lentils",
+      "costBand": "Lower",
+      "allergens": [
+        "Masoor dal"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "dalia",
       "title": "Vegetable dalia",
-      "minMonths": 13,
+      "minMonths": 12,
       "maxMonths": 227,
-      "audience": "13 months to 18 years · India",
+      "audience": "12 months to 18 years · India",
       "slots": [
         "Breakfast",
         "Lunch",
@@ -287,7 +422,13 @@
         "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
       ],
       "method": "Peel and grate the carrot and deseeded bottle gourd. Simmer with broken wheat in water until very tender, stirring to prevent lumps.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Tender, moist grains",
+      "costBand": "Lower",
+      "allergens": [
+        "Wheat"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
     },
     {
       "id": "chilla",
@@ -311,7 +452,14 @@
         "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
       ],
       "method": "Whisk gram flour and water into a smooth batter. Mix in washed, finely chopped spinach. Spread thinly on an oiled pan and cook both sides through. Cut into soft strips.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft, thin strips",
+      "costBand": "Lower",
+      "allergens": [
+        "Chickpea",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     },
     {
       "id": "paneer",
@@ -336,7 +484,14 @@
         "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
       ],
       "method": "Cook chopped tomato in oil until soft. Crumble paneer finely into the pan and heat through. Mix with freshly cooked rice.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Fine curds with soft rice",
+      "costBand": "Higher",
+      "allergens": [
+        "Milk",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     },
     {
       "id": "egg-rice",
@@ -361,7 +516,14 @@
         "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
       ],
       "method": "Cook washed, chopped spinach in oil. Add beaten egg and stir until completely firm. Fold through freshly cooked rice and heat through.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Firmly cooked egg in small crumbs",
+      "costBand": "Moderate",
+      "allergens": [
+        "Egg",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     },
     {
       "id": "pulao",
@@ -386,7 +548,14 @@
         "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
       ],
       "method": "Soften diced carrot in oil. Add rinsed rice, peas and water. Cover and cook until tender. Lightly crush peas before serving.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills.",
+      "texture": "Tender rice with crushed peas",
+      "costBand": "Moderate",
+      "allergens": [
+        "Peas",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     },
     {
       "id": "dal-palak",
@@ -411,7 +580,13 @@
         "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
       ],
       "method": "Simmer rinsed toor dal until soft. Stir in washed, chopped spinach and tomato and cook until tender. Serve with freshly cooked rice.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills.",
+      "texture": "Soft dal and rice with minced leaves",
+      "costBand": "Lower",
+      "allergens": [
+        "Toor dal"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     },
     {
       "id": "besan-roll",
@@ -436,7 +611,335 @@
         "https://pmposhan.education.gov.in/Files/PAB/PAB-2019-20/States/Bihar/1_State%20bihar-Write%20up%20%2027.5.19%20%281%29.pdf#page=8"
       ],
       "method": "Mix gram flour and water into a batter. Cook thin pancakes on both sides in an oiled pan until cooked through. Cook grated carrot and crumbled paneer until hot and roll inside.",
-      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills."
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills.",
+      "texture": "Tender pancake and crumbled filling",
+      "costBand": "Higher",
+      "allergens": [
+        "Chickpea",
+        "Milk",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
+    },
+    {
+      "id": "rice-lauki",
+      "title": "Lauki rice mash",
+      "minMonths": 6,
+      "maxMonths": 8,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Rice",
+        "Bottle gourd"
+      ],
+      "source": [
+        "UNICEF India - complementary foods (background)",
+        "https://www.unicef.org/india/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
+      ],
+      "method": "Wash the rice. Peel and deseed the gourd, grate it and simmer with the rice in clean water. Cook until both collapse easily, then mash with cooking water.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth, moist mash without strands",
+      "audience": "6 to 8 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
+    },
+    {
+      "id": "ragi-apple",
+      "title": "Stewed apple and ragi",
+      "minMonths": 6,
+      "maxMonths": 8,
+      "slots": [
+        "Breakfast"
+      ],
+      "icon": "CookingPot",
+      "minutes": 20,
+      "ingredients": [
+        "Ragi flour",
+        "Apple"
+      ],
+      "source": [
+        "UNICEF India - complementary foods (background)",
+        "https://www.unicef.org/india/media/17431/file/UNICEF%20%28nutrition%29-reports-%20Brief%20Young%20Child%20s%20Diet.pdf.pdf#page=5"
+      ],
+      "method": "Wash, peel and core the apple. Steam until soft and mash. Whisk ragi into cool water and cook thoroughly, stirring until smooth. Fold in the apple.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Smooth, spoonable porridge without lumps",
+      "audience": "6 to 8 months · India · ready for solids",
+      "costBand": "Moderate",
+      "allergens": [],
+      "choking": "Remove every hard piece and mash to a texture the baby already manages. Supervise while seated upright."
+    },
+    {
+      "id": "masoor-mash",
+      "title": "Gajar masoor mash",
+      "minMonths": 9,
+      "maxMonths": 11,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Carrot",
+        "Red lentils"
+      ],
+      "source": [
+        "National Health Mission - first 1,000 days (background)",
+        "https://www.nhm.gov.in/images/pdf/programmes/RBSK/Resource_Documents/Journey_of_The_First_1000_Days.pdf#page=166"
+      ],
+      "method": "Wash and peel the carrot. Simmer grated carrot and rinsed masoor in water until both crush easily. Fork-mash with cooking water.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Soft, moist mash with tiny tender flecks",
+      "audience": "9 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [
+        "Masoor dal"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "suji-banana",
+      "title": "Kela suji porridge",
+      "minMonths": 9,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast"
+      ],
+      "icon": "CookingPot",
+      "minutes": 15,
+      "ingredients": [
+        "Banana",
+        "Wheat semolina"
+      ],
+      "source": [
+        "National Health Mission - first 1,000 days (background)",
+        "https://www.nhm.gov.in/images/pdf/programmes/RBSK/Resource_Documents/Journey_of_The_First_1000_Days.pdf#page=166"
+      ],
+      "method": "Whisk suji into simmering water and cook through, stirring to break up lumps. Peel a ripe banana, remove strings and mash into the porridge.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Thick, soft porridge without sticky clumps",
+      "audience": "9 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [
+        "Wheat"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "palak-poha",
+      "title": "Soft palak poha",
+      "minMonths": 9,
+      "maxMonths": 11,
+      "slots": [
+        "Breakfast",
+        "Lunch"
+      ],
+      "icon": "CookingPot",
+      "minutes": 20,
+      "ingredients": [
+        "Poha",
+        "Spinach"
+      ],
+      "source": [
+        "National Health Mission - first 1,000 days (background)",
+        "https://www.nhm.gov.in/images/pdf/programmes/RBSK/Resource_Documents/Journey_of_The_First_1000_Days.pdf#page=166"
+      ],
+      "method": "Wash and finely mince the spinach. Cook in water until tender, add rinsed rice flakes and simmer until soft. Mash together.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Moist flakes, no long leaves",
+      "audience": "9 to 11 months · India · ready for solids",
+      "costBand": "Lower",
+      "allergens": [],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "dahi-lauki",
+      "title": "Dahi lauki rice mash",
+      "minMonths": 9,
+      "maxMonths": 11,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 30,
+      "ingredients": [
+        "Rice",
+        "Bottle gourd",
+        "Pasteurised curd"
+      ],
+      "source": [
+        "National Health Mission - first 1,000 days (background)",
+        "https://www.nhm.gov.in/images/pdf/programmes/RBSK/Resource_Documents/Journey_of_The_First_1000_Days.pdf#page=166"
+      ],
+      "method": "Peel, deseed and grate the gourd. Cook with washed rice in water until very soft. Mash, cool promptly and mix with fresh chilled curd just before serving.",
+      "caution": "Prepare a separate baby portion before seasoning the family meal. Leave out added sugar, salt and honey. Cool and check for a soft texture your baby can manage. Keep baby seated upright and supervised throughout.",
+      "texture": "Creamy mash with no firm grains",
+      "audience": "9 to 11 months · India · ready for solids",
+      "costBand": "Moderate",
+      "allergens": [
+        "Milk"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "dalia-masoor",
+      "title": "Masoor dalia khichdi",
+      "minMonths": 12,
+      "maxMonths": 23,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 35,
+      "ingredients": [
+        "Broken wheat",
+        "Red lentils",
+        "Carrot"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Wash the dal and dalia. Peel and grate the carrot. Simmer everything in water until soft, stirring to prevent lumps. Mash lightly.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft, moist grains and tender lentils",
+      "audience": "12 to 23 months · India",
+      "costBand": "Lower",
+      "allergens": [
+        "Wheat",
+        "Masoor dal"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "paneer-poha",
+      "title": "Paneer poha scramble",
+      "minMonths": 12,
+      "maxMonths": 23,
+      "slots": [
+        "Breakfast",
+        "Lunch"
+      ],
+      "icon": "CookingPot",
+      "minutes": 20,
+      "ingredients": [
+        "Poha",
+        "Pasteurised paneer",
+        "Carrot"
+      ],
+      "source": [
+        "UNICEF India · family foods, ages 1 to 2 (background)",
+        "https://www.unicef.org/india/stories/feeding-your-baby-12-years"
+      ],
+      "method": "Soften rinsed poha in water. Cook peeled grated carrot until tender, add finely crumbled paneer and the poha, and heat through. Break up clumps.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft flakes with fine curds",
+      "audience": "12 to 23 months · India",
+      "costBand": "Higher",
+      "allergens": [
+        "Milk"
+      ],
+      "choking": "Break up sticky clumps and remove firm pieces or long fibres. Supervise while seated upright."
+    },
+    {
+      "id": "tomato-poha",
+      "title": "Tomato aval upma",
+      "minMonths": 24,
+      "maxMonths": 227,
+      "slots": [
+        "Breakfast",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 20,
+      "ingredients": [
+        "Poha",
+        "Tomato",
+        "Sunflower oil"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Rinse the flakes. Cook finely chopped tomato in oil until soft. Add the flakes and water and steam until tender, separating clumps.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Moist, separate rice flakes",
+      "audience": "2 years to 18 years · India",
+      "costBand": "Lower",
+      "allergens": [
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
+    },
+    {
+      "id": "moong-palak",
+      "title": "Palak moong chilla",
+      "minMonths": 24,
+      "maxMonths": 227,
+      "slots": [
+        "Breakfast",
+        "Lunch"
+      ],
+      "icon": "CookingPot",
+      "minutes": 45,
+      "ingredients": [
+        "Split moong dal",
+        "Spinach",
+        "Sunflower oil"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Rinse and soak split dal until softened. Drain and grind with fresh water. Stir in washed minced spinach. Spread thinly on an oiled pan, cook both sides through and cut into strips.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft, thin strips without crisp edges",
+      "audience": "2 years to 18 years · India",
+      "costBand": "Lower",
+      "allergens": [
+        "Moong dal",
+        "Sunflower"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
+    },
+    {
+      "id": "paneer-dalia",
+      "title": "Paneer palak dalia",
+      "minMonths": 24,
+      "maxMonths": 227,
+      "slots": [
+        "Lunch",
+        "Dinner"
+      ],
+      "icon": "CookingPot",
+      "minutes": 35,
+      "ingredients": [
+        "Broken wheat",
+        "Spinach",
+        "Pasteurised paneer"
+      ],
+      "source": [
+        "NHS · food preparation and textures (background)",
+        "https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/"
+      ],
+      "method": "Simmer dalia until tender. Add finely chopped washed spinach and crumbled paneer and cook through. Stir in water to loosen clumps.",
+      "caution": "Family meal idea. Check every ingredient and package for allergens and possible cross-contact. Adapt texture and size to the child's skills. Mash any firm pieces. Supervise young children seated upright.",
+      "texture": "Soft grains and fine paneer crumbs",
+      "audience": "2 years to 18 years · India",
+      "costBand": "Higher",
+      "allergens": [
+        "Wheat",
+        "Milk"
+      ],
+      "choking": "For young children, soften firm pieces and cut or mash to suit their skills. Supervise while seated upright."
     }
   ]
 }

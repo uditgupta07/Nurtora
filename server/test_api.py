@@ -1643,6 +1643,51 @@ class TestWorkspace(unittest.TestCase):
                 409, c.patch(route, headers=headers, json=payload).status_code
             )
 
+    def test_budget_limits_catalogue_and_stale_writes_without_deleting_favourites(self):
+        state = self.demo()
+        avocado = next(r for r in state["recipes"] if r["id"] == "avocado")
+        ref = {"recipe": "avocado", "recipeVersion": avocado["version"]}
+        row = {
+            "kind": "favorite",
+            "childId": state["children"][0]["id"],
+            "title": avocado["title"],
+            "data": ref,
+        }
+        state = self.ok(self.c.post("/api/records", json=row))
+
+        def change(state, budget):
+            return self.ok(
+                self.c.patch(
+                    "/api/user",
+                    json={
+                        "revision": state["user"]["revision"],
+                        "preferences": {"budget": budget},
+                    },
+                )
+            )
+
+        state = change(state, "Budget-friendly")
+        self.assertEqual({"Lower"}, {r["costBand"] for r in state["recipes"]})
+        self.assertTrue(
+            any(r["kind"] == "favorite" and r["data"] == ref for r in state["records"])
+        )
+        for kind in ("favorite", "plan"):
+            self.assertEqual(
+                409, self.c.post("/api/records", json=row | {"kind": kind}).status_code
+            )
+        state = change(state, "Flexible")
+        self.assertIn(avocado, state["recipes"])
+        self.assertTrue(all(not r["published"] for r in state["recipes"]))
+        for recipe in state["recipes"]:
+            self.assertTrue(
+                all(
+                    recipe[key]
+                    for key in ("texture", "choking", "ingredients", "method", "slots")
+                )
+            )
+            self.assertIsInstance(recipe["allergens"], list)
+            self.assertIn(recipe["costBand"], ("Lower", "Moderate", "Higher"))
+
     def test_family_recipe_age_and_slots_are_part_of_review(self):
         from .catalogue import LIBRARY, version
 
@@ -1660,10 +1705,20 @@ class TestWorkspace(unittest.TestCase):
         )
         review = result["reviews"][0]
         self.assertEqual(review["audience"], recipe["audience"])
-        self.assertIn("13 to 227 completed months", review["draft"])
+        self.assertIn("12 to 227 completed months", review["draft"])
+        for key in ["texture", "choking", "costBand"]:
+            self.assertIn(recipe[key], review["draft"])
+        self.assertIn("Sunflower", review["draft"])
         self.assertIn("Breakfast", review["draft"])
         self.assertIn(recipe["caution"], review["draft"])
-        for change in ({"minMonths": 12}, {"slots": ["Dinner"]}):
+        for change in (
+            {"minMonths": 13},
+            {"slots": ["Dinner"]},
+            {"costBand": "Higher"},
+            {"allergens": []},
+            {"choking": "changed"},
+            {"texture": "changed"},
+        ):
             self.assertNotEqual(version(LIBRARY["poha"] | change), recipe["version"])
         self.assertNotIn(
             "poha", [r["id"] for r in self.ok(self.c.get("/api/state"))["recipes"]]

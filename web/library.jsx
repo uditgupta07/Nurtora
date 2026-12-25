@@ -49,7 +49,7 @@ import {
   Waves,
   Wind,
 } from "lucide-react";
-import { Modal, Pending as Action, FlexibleFeeds } from "./ui";
+import { Modal, Pending as Action, FlexibleFeeds, Toggle } from "./ui";
 import { ageLabel, monthsOld, move as shift } from "./model.mjs";
 
 const oneDay = 86400000;
@@ -254,6 +254,26 @@ const ignore = [
 ];
 const allergiesOf = (child) =>
   tokens(child?.profile?.allergies).filter((a) => !ignore.includes(a));
+const budgetOnly = (state) =>
+  [
+    "budget friendly",
+    "budget",
+    "low",
+    "frugal",
+    "basic",
+    "value",
+    "modest",
+    "economy",
+  ].includes(normal(state?.user?.preferences?.budget).replaceAll("-", " "));
+export function recipeStage(months) {
+  if (!(months >= 6 && months <= 227)) return "";
+  if (months < 9) return "6–8 months";
+  if (months < 12) return "9–11 months";
+  if (months < 24) return "12–23 months";
+  return "2 years and older";
+}
+const recipeMeta = (item) =>
+  item.costBand + " cost · " + (item.published ? "Published" : "Sample");
 function safeList({ child, months, state, records, today }, iso) {
   const profile = child?.profile || {};
   const age = child?.dob && iso ? monthsOld(child.dob, iso) : months;
@@ -271,20 +291,21 @@ function safeList({ child, months, state, records, today }, iso) {
       tone: colors[i % colors.length],
     }))
     .filter((item) => {
-      // Legacy editions retain their original infant audience and version.
-      const { minMonths = 6, maxMonths = 12 } = item;
-      if (![age, current].every((m) => m >= minMonths && m <= maxMonths))
-        return false;
       if (
-        item.id === "avocado" &&
-        /budget|low|econom|basic|value|save|modest|frugal/i.test(
-          state?.user?.preferences?.budget,
+        ![age, current].every(
+          (m) => recipeStage(m) && m >= item.minMonths && m <= item.maxMonths,
         )
       )
         return false;
+      if (budgetOnly(state) && item.costBand !== "Lower") return false;
       return item.ingredients.every(allows);
     })
-    .sort(bestMatch);
+    .sort(
+      (a, b) =>
+        bestMatch(a, b) ||
+        Number(recipeStage(b.minMonths) === recipeStage(age)) -
+          Number(recipeStage(a.minMonths) === recipeStage(age)),
+    );
 }
 const savedPlan = (records, day, slot) =>
   records.find(
@@ -295,25 +316,13 @@ export function dayMeals(p, day = p.today) {
   if (!list.length) return [];
   const isSample = p.state?.user?.demo && day === p.today;
   const index = isSample ? 0 : Math.floor(stamp(day) / oneDay);
-  const groups = [
-    ["banana", "papaya", "apple", "egg", "avocado"],
-    ["khichdi", "palak"],
-    ["roots", "apple", "avocado", "papaya", "khichdi", "egg", "palak"],
-  ];
   const selected = [];
   const slots = ["Breakfast", "Lunch", "Dinner"];
-  slots.forEach((slot, i) =>
-    groups[i].push(
-      ...list.filter((x) => x.slots?.includes(slot)).map((x) => x.id),
-    ),
-  );
   const savedRows = slots.map((slot) => savedPlan(p.records, day, slot));
   for (const [i, slot] of slots.entries()) {
     const saved = savedRows[i];
     const pin = list.find((item) => sameEdition(saved, item));
-    const choices = groups[i]
-      .map((key) => list.find((item) => item.id === key))
-      .filter(Boolean);
+    const choices = list.filter((item) => item.slots.includes(slot));
     const available = list.filter(
       (x) =>
         !selected.some((s) => s.id === x.id) &&
@@ -323,15 +332,8 @@ export function dayMeals(p, day = p.today) {
       .slice(index % Math.max(1, choices.length))
       .concat(choices.slice(0, index % Math.max(1, choices.length)))
       .sort(bestMatch);
-    const pick =
-      pin ||
-      ranked.find((x) => available.includes(x)) ||
-      available.find(
-        (x) =>
-          !x.slots &&
-          !groups.slice(i + 1).some((group) => group.includes(x.id)),
-      );
-    if (pick) selected.push({ ...pick, slot });
+    const pick = pin || ranked.find((x) => available.includes(x));
+    if (pick) selected.push({ ...pick, slot, pinned: !!pin });
   }
   return selected;
 }
@@ -489,6 +491,24 @@ function Planner({ day, setDay, p, open }) {
           {expanded ? "Week" : "Month"}
         </button>
       </div>
+      <div className="lib-bar">
+        <strong>
+          {recipeStage(monthsOld(p.child.dob, day)) || "Family meals"}
+        </strong>
+        <Toggle
+          label="Budget-friendly"
+          on={budgetOnly(p.state)}
+          onChange={(v) =>
+            p.prefs({ budget: v ? "Budget-friendly" : "Flexible" })
+          }
+        />
+      </div>
+      <small>
+        {budgetOnly(p.state)
+          ? "Lower-cost ideas only. Other saved choices stay hidden. "
+          : ""}
+        Household cost bands are estimates. Prices vary by region and season.
+      </small>
       <div className="lib-bar lib-month">
         <IconButton
           label={expanded ? "Previous month" : "Previous week"}
@@ -511,7 +531,8 @@ function Planner({ day, setDay, p, open }) {
             <button
               key={d}
               className={
-                p.records.some((r) => r.kind === "plan" && r.data.day === d)
+                p.records.some((r) => r.kind === "plan" && r.data.day === d) &&
+                dayMeals(p, d).some((meal) => meal.pinned)
                   ? "custom"
                   : ""
               }
@@ -561,7 +582,7 @@ function Planner({ day, setDay, p, open }) {
                   ? " · Also need " + item.missing.join(", ")
                   : "") +
               (logged ? " · Logged" : "") +
-              (item.published ? " · Published" : " · Sample")
+              (" · " + recipeMeta(item))
             }
             action={() => open("recipe", item)}
             end={
@@ -649,8 +670,22 @@ function Recipe({ p, day, item, close, open }) {
       </p>
       <h3>Ingredients</h3>
       <p>{item.ingredients.join(" · ")}</p>
+      <p>
+        <strong>Estimated household cost</strong> · {item.costBand}
+      </p>
+      <p>
+        <strong>Allergen tags</strong> ·{" "}
+        {item.allergens.join(", ") || "None listed"}. Check all ingredients and
+        packaging.
+      </p>
       <h3>Prepare together</h3>
       <p>{item.method}</p>
+      <p>
+        <strong>Texture</strong> · {item.texture}
+      </p>
+      <p>
+        <strong>Choking precautions</strong> · {item.choking}
+      </p>
       <p>{item.caution}</p>
       <Reference source={item.source} />
       <Reference source={choking} />
@@ -692,11 +727,16 @@ function Recipe({ p, day, item, close, open }) {
     </div>
   );
 }
+export function weeklyIngredients(p, day) {
+  return unique(
+    weekOf(day).flatMap((d) =>
+      dayMeals(p, d).flatMap((item) => item.ingredients),
+    ),
+  ).sort();
+}
 function Groceries({ p, day }) {
   const week = weekOf(day);
-  const ingredients = unique(
-    week.flatMap((d) => dayMeals(p, d).flatMap((item) => item.ingredients)),
-  ).sort();
+  const ingredients = weeklyIngredients(p, day);
   const stocked =
     p.records.find((r) => r.kind === "inventory")?.data.items || [];
   const saved = p.records.find(
@@ -877,9 +917,8 @@ function Kitchen({ p, day, open }) {
                 item.missing.length
                   ? "Also need " +
                     item.missing.join(", ") +
-                    (item.published ? " · Published" : " · Sample")
-                  : "All ingredients selected" +
-                    (item.published ? " · Published" : " · Sample")
+                    (" · " + recipeMeta(item))
+                  : "All ingredients selected" + (" · " + recipeMeta(item))
               }
               action={() => open("recipe", item)}
             />
@@ -1136,8 +1175,8 @@ export function Nutrition(p) {
                 meta={
                   list.length +
                   (list.length === 1 ? " idea" : " ideas") +
-                  " for " +
-                  p.child.name
+                  " · " +
+                  recipeStage(monthsOld(p.child.dob, day))
                 }
                 action={() => open("browse")}
               />
@@ -1213,8 +1252,7 @@ export function Nutrition(p) {
                       <span>
                         <strong>{x.title}</strong>
                         <small>
-                          {x.ingredients.join(", ")} ·{" "}
-                          {x.published ? "Published" : "Sample"}
+                          {x.ingredients.join(", ")} · {recipeMeta(x)}
                         </small>
                       </span>
                       <ArrowLeftRight size={18} />
@@ -1230,17 +1268,19 @@ export function Nutrition(p) {
             )}
             {["saved", "browse"].includes(name) && (
               <div>
+                <h3>{recipeStage(monthsOld(p.child.dob, day))}</h3>
+                <p>
+                  Approximate household costs.{" "}
+                  {budgetOnly(p.state) ? "Showing lower-cost ideas only." : ""}{" "}
+                  Samples await professional review.
+                </p>
                 {(name === "saved" ? favorites : list).map((x) => (
                   <Topic
                     key={x.id}
                     icon={x.icon}
                     tone={x.tone}
                     title={x.title}
-                    meta={
-                      x.ingredients.join(", ") +
-                      " · " +
-                      (x.published ? "Published" : "Sample")
-                    }
+                    meta={x.ingredients.join(", ") + " · " + recipeMeta(x)}
                     action={() => open("recipe", x)}
                   />
                 ))}

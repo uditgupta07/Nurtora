@@ -524,6 +524,7 @@ def state(db, cookie):
                 (f, instant(), stamp()[:10]),
             )
         ]
+    preferences = json.loads(user["preferences"])
     return {
         "user": {
             "id": u,
@@ -532,7 +533,7 @@ def state(db, cookie):
             "demo": bool(user["demo"]),
             "inviteOnly": bool(user["invite_only"]),
             "revision": settings_revision(user),
-            "preferences": json.loads(user["preferences"]),
+            "preferences": preferences,
         },
         "playProvider": provider_name()
         if provider_name() in ("gemini", "openai")
@@ -552,7 +553,7 @@ def state(db, cookie):
             and record_access("sleep", role, False, categories=categories)
         ],
         "subscription": sub,
-        "recipes": catalogue(db),
+        "recipes": catalogue(db, budget=preferences.get("budget")),
         "records": records,
         "messages": messages,
     }

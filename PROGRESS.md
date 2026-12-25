@@ -4,6 +4,12 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Age groups and household meal costs
+
+- Added 11 Indian meal ideas. All 32 editions have explicit age bounds, slots, cost bands, texture, allergen tags and choking precautions. Previous review decisions cannot carry over to revised editions. All samples await professional review.
+- Nutrition and Settings use the same per-adult budget preference. Browser checks verified that saved choices and grocery ingredients disappear when filtered and eligible choices return in Flexible mode.
+- Passed 75 Python tests with one optional skip, 31 Node tests, production build, compilation, dependency and lint checks. Passed Chromium suites for [recipes](web/tests/recipes.cjs), main flows, usability, feeding and routines.
+
 ## Food label checker
 
 - Added local English OCR and editable label text with ingredient extraction, profile matching and cross-contact prompts. Only people with feeding access can open the checker. Images and corrections are temporary. Review of terms and guidance remains open.

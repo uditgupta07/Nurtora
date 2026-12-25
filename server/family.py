@@ -783,7 +783,7 @@ def new_record(payload: Record, req: Request):
         data = validate_record(payload.kind, payload.title, payload.data, at)
         if payload.kind == "growth":
             check_growth(db, payload.childId, at, payload.data)
-        check_link(db, payload.kind, payload.data)
+        check_link(db, payload.kind, payload.data, user=user)
         record = uid()
         db.execute(
             "INSERT INTO records(id,child,user,kind,at,title,data) VALUES(?,?,?,?,?,?,?)",
@@ -842,7 +842,7 @@ def change_record(id: str, payload: RecordPatch, req: Request):
         title, at = payload.title or row["title"], payload.at or row["at"]
         previous = json.loads(row["data"])
         merged = previous | (payload.data or {})
-        check_link(db, row["kind"], merged, previous)
+        check_link(db, row["kind"], merged, previous, user=user)
         if row["kind"] == "task" and merged.get("mealSlot"):
             merged["subtitle"] = ""
         data = validate_record(

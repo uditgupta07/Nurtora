@@ -13,17 +13,21 @@ def read_library():
         Path(__file__).with_name("recipes.json").read_text(encoding="utf8")
     )
     recipes = {}
-    for row in source["recipes"]:
-        recipe = {"audience": source["audience"], "caution": source["caution"], **row}
-        if any(key in row for key in ("minMonths", "maxMonths", "slots")):
-            if not (
-                6 <= row["minMonths"] <= row["maxMonths"] <= 227
-                and row["slots"]
-                and set(row["slots"]) <= {"Breakfast", "Lunch", "Dinner"}
-                and row["audience"]
-                and row["caution"]
-            ):
-                raise ValueError("Invalid recipe age or meal slots")
+    for recipe in source["recipes"]:
+        if not (
+            6 <= recipe["minMonths"] <= recipe["maxMonths"] <= 227
+            and recipe["slots"]
+            and set(recipe["slots"]) <= {"Breakfast", "Lunch", "Dinner"}
+            and recipe["ingredients"]
+            and recipe["costBand"] in {"Lower", "Moderate", "Higher"}
+            and isinstance(recipe["allergens"], list)
+            and all(isinstance(tag, str) and tag.strip() for tag in recipe["allergens"])
+            and all(
+                recipe[field].strip()
+                for field in ("audience", "caution", "texture", "choking", "method")
+            )
+        ):
+            raise ValueError("Incomplete recipe edition")
         if recipe["id"] in recipes or not recipe["source"][1].startswith("https://"):
             raise ValueError("Invalid catalogue identifier or source")
         recipes[recipe["id"]] = recipe
@@ -46,7 +50,18 @@ def allow_samples():
     return os.getenv("NURTORA_RECIPE_MODE", "demo") == "demo"
 
 
-def catalogue(db, *, admin=False):
+def catalogue(db, *, admin=False, budget=None):
+    lower_only = str(budget).strip().lower().replace("-", " ") in {
+        "budget friendly",
+        "budget",
+        "low",
+        "frugal",
+        "basic",
+        "value",
+        "modest",
+        "economy",
+    }
+
     samples = (
         allow_samples()
         and db.execute(
@@ -62,6 +77,8 @@ def catalogue(db, *, admin=False):
     }
     result = []
     for key, recipe in LIBRARY.items():
+        if not admin and lower_only and recipe["costBand"] != "Lower":
+            continue
         current = version(recipe)
         row = latest.get(key)
         if not row:
@@ -91,7 +108,7 @@ def catalogue(db, *, admin=False):
     return result
 
 
-def check_link(db, kind, data, previous=None):
+def check_link(db, kind, data, previous=None, *, user):
     """Reject stale selections without blocking edits to historic observations."""
     if kind not in {"plan", "feed", "favorite"}:
         return
@@ -103,10 +120,16 @@ def check_link(db, kind, data, previous=None):
         return
     if kind == "feed" and "recipe" not in data:
         return
+    budget = None
+    if kind in {"plan", "favorite"}:
+        prefs = db.execute(
+            "SELECT preferences FROM users WHERE id=?", (user,)
+        ).fetchone()
+        budget = json.loads(prefs["preferences"]).get("budget")
     if not any(
         item["id"] == data.get("recipe")
         and item["version"] == data.get("recipeVersion")
-        for item in catalogue(db)
+        for item in catalogue(db, budget=budget)
     ):
         raise HTTPException(
             409,

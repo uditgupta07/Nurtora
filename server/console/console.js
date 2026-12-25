@@ -260,6 +260,18 @@ function render() {
           "Version " + recipe.version.slice(0, 12) + " · " + recipe.audience,
         ),
         node("p", recipe.minutes + " min · " + recipe.ingredients.join(", ")),
+        node(
+          "p",
+          recipe.costBand +
+            " household cost (estimate) · " +
+            recipe.slots.join(", "),
+        ),
+        node(
+          "p",
+          "Allergen tags · " + (recipe.allergens.join(", ") || "None listed"),
+        ),
+        node("p", recipe.texture),
+        node("p", recipe.choking),
         node("p", recipe.method),
         node("p", recipe.caution),
       );
