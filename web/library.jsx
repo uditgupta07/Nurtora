@@ -7,7 +7,7 @@ import {
   bestMatch,
 } from "./ingredients.mjs";
 import LabelScan from "./label-scan.jsx";
-import { ingredientText, labelMatches } from "./label.mjs";
+import { ingredientText, assessLabel } from "./label.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Apple,
@@ -786,6 +786,25 @@ function Kitchen({ p, day, open }) {
   const [input, setInput] = useState((stock?.data.items || []).join(", "));
   const [confirmed, setConfirmed] = useState(false);
   const [picked, setPicked] = useState([]);
+  const [reading, setReading] = useState(false);
+  const [photoPending, setPhotoPending] = useState(false);
+  const [voiceConsent, setVoiceConsent] = useState(false);
+  const validPicked = picked.filter((x) => available.includes(x));
+  function readPhoto(text) {
+    const guesses = identifyIngredients(text, available);
+    if (!guesses.length) {
+      p.toast("No matches in eligible recipes. Enter ingredients manually.");
+      return;
+    }
+    const items = unique([
+      ...(confirmed ? validPicked : identifyIngredients(input, available)),
+      ...guesses,
+    ]);
+    setInput(items.join(", "));
+    setPicked(items);
+    setConfirmed(true);
+    setPhotoPending(true);
+  }
   const [listening, setListening] = useState(false);
   const mic = useRef(null);
   const speech =
@@ -825,16 +844,26 @@ function Kitchen({ p, day, open }) {
     setConfirmed(true);
   }
   const matches = list
-    .map((item) => pantryMatch(item, picked))
+    .map((item) => pantryMatch(item, validPicked))
     .filter((x) => x.coverage > 0)
     .sort(bestMatch);
   return (
     <div className="lib-details">
       <p>
-        Enter ingredients, check the matches and save to prioritise them in the
-        planner. Saved swaps stay in place.
+        Photograph ingredients or type their names. Review the matches before
+        saving to prioritise them in the planner. Saved swaps stay in place.
       </p>
+      <small>
+        Photos stay on this device. Check each guess. Only ingredients used in
+        eligible recipes are selectable.
+      </small>
+      {!listening && (
+        <LabelScan kitchen onText={readPhoto} onReading={setReading} />
+      )}
       <textarea
+        disabled={reading}
+        spellCheck={false}
+        autoComplete="off"
         aria-label="Available ingredients"
         rows={3}
         maxLength={500}
@@ -845,126 +874,146 @@ function Kitchen({ p, day, open }) {
         }}
         placeholder="Rice, moong dal, carrots…"
       />
-      {speech && (
+      {speech && !reading && (
         <>
-          <button className="lib-link" onClick={dictate}>
-            <Mic size={17} />
-            {listening ? "Stop" : "Speak ingredients"}
-          </button>
-          <small>
-            Voice may be processed by your browser’s speech provider. Use
-            ingredient names only.
-          </small>
-        </>
-      )}
-      {!confirmed ? (
-        <button className="btn" onClick={identify}>
-          Review ingredients <ArrowRight size={17} />
-        </button>
-      ) : (
-        <>
-          <h3>Check what’s in your kitchen</h3>
-          {picked.length > 0 && !matches.length && (
-            <p className="muted">
-              No matching meals right now. Try another ingredient.
-            </p>
-          )}
-          {!picked.length && (
-            <small>
-              Choose from the ingredients below to see matching ideas.
-            </small>
-          )}
-          <div className="lib-chips">
-            {available.map((x) => (
-              <button
-                key={x}
-                aria-pressed={picked.includes(x)}
-                onClick={() =>
-                  setPicked(
-                    picked.includes(x)
-                      ? picked.filter((i) => i !== x)
-                      : [...picked, x],
-                  )
-                }
-              >
-                {picked.includes(x) && <Check size={14} />}
-                {x}
-              </button>
-            ))}
-          </div>
-          {canWrite(p, stock) && (
-            <Action
-              className="lib-link"
-              onClick={async () => {
-                const result = stock
-                  ? await p.patch(stock.id, { data: { items: picked } })
-                  : await p.save("inventory", "Kitchen ingredients", {
-                      items: picked,
-                    });
-                if (result != null) p.toast("Kitchen saved");
-              }}
-            >
-              Save these ingredients
-            </Action>
-          )}
-          {matches.map((item) => (
-            <Topic
-              key={item.id}
-              title={item.title}
-              icon={item.icon}
-              tone={item.tone}
-              meta={
-                item.missing.length
-                  ? "Also need " +
-                    item.missing.join(", ") +
-                    (" · " + recipeMeta(item))
-                  : "All ingredients selected" + (" · " + recipeMeta(item))
-              }
-              action={() => open("recipe", item)}
+          <label className="lib-check">
+            <input
+              type="checkbox"
+              checked={voiceConsent}
+              disabled={listening}
+              onChange={(e) => setVoiceConsent(e.target.checked)}
             />
-          ))}
+            Allow my browser’s speech provider to process ingredient names for
+            this session
+          </label>
+          {voiceConsent && (
+            <button className="lib-link" onClick={dictate}>
+              <Mic size={17} />
+              {listening ? "Stop" : "Speak ingredients"}
+            </button>
+          )}
         </>
       )}
+      {!reading &&
+        (!confirmed ? (
+          <button className="btn" onClick={identify}>
+            Review ingredients <ArrowRight size={17} />
+          </button>
+        ) : (
+          <>
+            <h3>Check what’s in your kitchen</h3>
+            {picked.length > 0 && !matches.length && (
+              <p className="muted">
+                No matching meals right now. Try another ingredient.
+              </p>
+            )}
+            {!picked.length && (
+              <small>
+                Choose from the ingredients below to see matching ideas.
+              </small>
+            )}
+            <div className="lib-chips">
+              {available.map((x) => (
+                <button
+                  key={x}
+                  aria-pressed={picked.includes(x)}
+                  onClick={() => {
+                    const next = validPicked.includes(x)
+                      ? validPicked.filter((i) => i !== x)
+                      : [...validPicked, x];
+                    setPicked(next);
+                    setInput(next.join(", "));
+                  }}
+                >
+                  {picked.includes(x) && <Check size={14} />}
+                  {x}
+                </button>
+              ))}
+            </div>
+            {photoPending && (
+              <button
+                className="btn"
+                disabled={!validPicked.length}
+                onClick={() => setPhotoPending(false)}
+              >
+                Confirm ingredients
+              </button>
+            )}
+            {!photoPending && canWrite(p, stock) && (
+              <Action
+                className="lib-link"
+                onClick={async () => {
+                  const result = stock
+                    ? await p.patch(stock.id, { data: { items: validPicked } })
+                    : await p.save("inventory", "Kitchen ingredients", {
+                        items: validPicked,
+                      });
+                  if (result != null) p.toast("Kitchen saved");
+                }}
+              >
+                Save these ingredients
+              </Action>
+            )}
+            {!photoPending &&
+              matches.map((item) => (
+                <Topic
+                  key={item.id}
+                  title={item.title}
+                  icon={item.icon}
+                  tone={item.tone}
+                  meta={
+                    item.missing.length
+                      ? "Also need " +
+                        item.missing.join(", ") +
+                        (" · " + recipeMeta(item))
+                      : "All ingredients selected" + (" · " + recipeMeta(item))
+                  }
+                  action={() => open("recipe", item)}
+                />
+              ))}
+          </>
+        ))}
     </div>
   );
 }
 function LabelReader({ p }) {
   const [label, setLabel] = useState("");
   const [reading, setReading] = useState(false);
-  const warnings = [
-    [
-      /honey|शहद|shahad/i,
-      "Honey can cause infant botulism. Keep it out of all foods before 12 months.",
-    ],
-    [
-      /salt|sodium|namak|नमक/i,
-      "Check for added salt. Avoid adding salt when preparing baby food.",
-    ],
-    [
-      /sugar|syrup|sucrose|jaggery|glucose|fructose|गुड़|चीनी/i,
-      "Look for added sweeteners. Choose unsweetened food for infants.",
-    ],
-    [
-      /\b(?:nuts?|peanuts?|groundnuts?|popcorn|whole seeds|raisins?)\b/i,
-      "Whole nuts, seeds, popcorn and dried fruit can cause choking.",
-    ],
-    [
-      /\b(?:milk|whey|casein|butter|cheese|eggs?|nuts?|peanuts?|groundnuts?|soy|soya|sesame|gluten|wheat|fish|prawns?|shellfish|may contain)\b/i,
-      "Check the allergen and “may contain” statements with your paediatrician.",
-    ],
-  ].filter(([regex]) => regex.test(label));
+  const [complete, setComplete] = useState(false);
+  const [addedSugar, setAddedSugar] = useState("");
+  const [sodium, setSodium] = useState("");
   const allergies = allergiesOf(p.child);
-  const matches = labelMatches(label, allergies);
+  const months = monthsOld(p.child.dob, p.today);
+  const assessment = assessLabel({
+    text: label,
+    months,
+    allergies,
+    complete,
+    addedSugar,
+    sodium,
+  });
+  function updateLabel(next) {
+    setLabel(next);
+    setComplete(false);
+  }
+  function scanned(next) {
+    updateLabel(next);
+    setAddedSugar("");
+    setSodium("");
+  }
   const ingredients = ingredientText(label);
   return (
     <div className="lib-details">
-      <strong>Checking for {p.child.name} · Pending professional review</strong>
+      <strong>
+        Checking for {p.child.name} · {ageLabel(months)} · Pending professional
+        review
+      </strong>
       <p>
         Use a sample label only. English photo recognition runs on this device.
         Photos and edits are discarded when you close the checker. Scanning
         replaces the text below.
       </p>
-      <LabelScan onText={setLabel} onReading={setReading} />
+      <LabelScan onText={scanned} onReading={setReading} />
       <label className="field">
         Check and correct the full label
         <textarea
@@ -976,7 +1025,7 @@ function LabelReader({ p }) {
           spellCheck={false}
           autoComplete="off"
           value={label}
-          onChange={(e) => setLabel(e.target.value)}
+          onChange={(e) => updateLabel(e.target.value)}
         />
       </label>
       {ingredients && (
@@ -986,31 +1035,94 @@ function LabelReader({ p }) {
           {ingredients}
         </p>
       )}
-      <p className="lib-note">
-        {allergies.length
-          ? "Recorded allergies to check manually · " + allergies.join(", ")
-          : "No allergies recorded. Profile matching is unavailable."}
-      </p>
-      <div aria-live="polite">
-        {matches.map(({ allergy, found, trace }) => (
-          <p key={JSON.stringify([allergy, found, trace])}>
-            <strong>Potential match · {allergy}</strong>
-            <br />
-            {trace ? "Possible cross-contact" : "Label mentions"} “{found}”
-          </p>
-        ))}
-        {label.trim() && allergies.length > 0 && !matches.length && (
-          <p>No profile keywords detected. This does not rule out allergens.</p>
-        )}
+      <label className="lib-check">
+        <input
+          type="checkbox"
+          checked={complete}
+          disabled={reading || !label.trim()}
+          onChange={(e) => setComplete(e.target.checked)}
+        />
+        I checked the complete ingredient list and allergy statements against
+        the pack.
+      </label>
+      <details>
+        <summary>Nutrition panel (optional)</summary>
         <p>
-          Recognition and keyword checks can miss ingredients, languages and
-          cross-contact warnings. Verify the entire package. This checker cannot
-          confirm safety.
+          For solid foods, copy values per 100 g. Leave missing values blank. Do
+          not substitute total sugars for added sugar or salt for sodium.
         </p>
-        {warnings.map(([, text]) => (
-          <p key={text}>{text}</p>
+        <label className="field">
+          Added sugar (g per 100 g)
+          <input
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={12}
+            value={addedSugar}
+            onChange={(e) => setAddedSugar(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Sodium (mg per 100 g)
+          <input
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={12}
+            value={sodium}
+            onChange={(e) => setSodium(e.target.value)}
+          />
+        </label>
+      </details>
+      <small>
+        {allergies.length
+          ? "Recorded allergies · " + allergies.join(", ")
+          : "No allergies recorded. Profile matching is unavailable."}
+      </small>
+      <div aria-live="polite" className="stack">
+        <h3>{assessment.status}</h3>
+        {assessment.concerns.map(
+          ({ found, reason, trace, allergy, ambiguous }, i) => (
+            <p key={i} className="lib-note">
+              <strong>
+                {trace
+                  ? "Possible cross-contact"
+                  : ambiguous
+                    ? "Check wording"
+                    : allergy
+                      ? "Potential match · " + allergy
+                      : "Ingredient or panel concern"}
+              </strong>
+              <br />“{found}” — {reason}
+            </p>
+          ),
+        )}
+        {assessment.gaps.map((reason) => (
+          <small key={reason}>{reason}</small>
         ))}
+        {label.trim() &&
+          allergies.length > 0 &&
+          !assessment.concerns.some((c) => c.allergy) && (
+            <small>
+              No profile keywords detected. This does not rule out allergens.
+            </small>
+          )}
       </div>
+      <p>
+        Check the whole package. Scans and keyword checks can miss allergens or
+        misread claims. This cannot confirm safety or replace professional
+        advice.
+      </p>
+      <Reference
+        source={[
+          "NHS · Understanding food labels",
+          "https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/how-to-read-food-labels/",
+        ]}
+      />
+      <Reference
+        source={[
+          "NHS · Foods to avoid for babies and young children",
+          "https://www.nhs.uk/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/",
+        ]}
+      />
       <Reference
         source={[
           "FSSAI · Labelling and Display",
@@ -1086,7 +1198,7 @@ function FoodDiary({ p }) {
 }
 export function Nutrition(p) {
   const [day, setDay] = useState(p.today);
-  const list = safeList(p, day);
+  const list = p.canRead?.("feed") === false ? [] : safeList(p, day);
   const [active, setActive] = useState({});
   const open = (name, item) => setActive({ name, item });
   const close = () => setActive({});
@@ -1287,7 +1399,12 @@ export function Nutrition(p) {
               </div>
             )}
             {name === "groceries" && <Groceries {...{ p, day }} />}
-            {name === "kitchen" && <Kitchen {...{ p, day, open }} />}
+            {name === "kitchen" &&
+              (p.canRead?.("feed") !== false ? (
+                <Kitchen key={p.child.id} {...{ p, day, open }} />
+              ) : (
+                <p>Feeding access is required.</p>
+              ))}
             {name === "label" &&
               (p.canRead?.("feed") !== false ? (
                 <LabelReader key={p.child.id} p={p} />

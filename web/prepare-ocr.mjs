@@ -11,3 +11,9 @@ for (const file of [
   "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
 ])
   copyFileSync("node_modules/" + file, "public/ocr/" + basename(file));
+
+copyFileSync(
+  "node_modules/tesseract.js-core/LICENSE",
+  "public/ocr/Apache-2.0.txt",
+);
+await import("./prepare-produce.mjs");

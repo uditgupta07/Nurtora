@@ -4,6 +4,12 @@
 
 Open [Start Nurtora.cmd](Start%20Nurtora.cmd) in this Windows workspace, then [the local app](http://127.0.0.1:8000/) if the browser does not open automatically. The packaged preview includes a working static Next.js export. Git checkouts build the export from source. The FastAPI server applies fifteen SQLite migrations. See [README](README.md) for setup and walkthrough, and [the full feature tracker](docs/TRACKER.md) for scope by requirement.
 
+## Kitchen photos and label assessments
+
+- Added local produce detection and printed-name recognition with explicit correction and confirmation. Inventory saves use existing feeding permissions. No recipe approvals or publishing rules changed.
+- Label results distinguish direct and possible contact, explain age and panel concerns, and require confirmation before showing a limited no-match result. Professional review, physical camera testing and wider ingredient coverage remain open.
+- Production build, dependency checks, npm audit, Python compilation and lint passed. Passed 75 Python tests with one optional skip and 37 Node tests. Synthetic Chromium tests exercise camera streams, upload, confirmation and profile changes.
+
 ## Age groups and household meal costs
 
 - Added 11 Indian meal ideas. All 32 editions have explicit age bounds, slots, cost bands, texture, allergen tags and choking precautions. Previous review decisions cannot carry over to revised editions. All samples await professional review.

@@ -3,11 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus } from "lucide-react";
 
-function frame(source, width, height) {
+function frame(source, width, height, limit = 2400) {
   if (!width || !height || width * height > 32000000)
     throw Error("Unsupported dimensions");
   const canvas = document.createElement("canvas");
-  const scale = Math.min(1, 2400 / Math.max(width, height));
+  const scale = Math.min(1, limit / Math.max(width, height));
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   const context = canvas.getContext("2d");
@@ -17,7 +17,9 @@ function frame(source, width, height) {
   return canvas;
 }
 
-export default function LabelScan({ onText, onReading }) {
+export default function LabelScan({ onText, onReading, kitchen = false }) {
+  const [produce, setProduce] = useState(kitchen);
+  const subject = kitchen ? "ingredients" : "label";
   const input = useRef(null),
     video = useRef(null),
     active = useRef(null);
@@ -68,11 +70,17 @@ export default function LabelScan({ onText, onReading }) {
       await video.current.play();
       if (active.current !== job) return;
       setMode("camera");
-      setMessage("Fill the frame with the ingredient and allergen statements.");
+      setMessage(
+        kitchen
+          ? "Keep the ingredients in focus and well lit."
+          : "Fill the frame with the ingredient and allergen statements.",
+      );
     } catch {
       if (active.current === job)
         stop(
-          "Camera unavailable. Allow camera access on a secure connection, upload a photo or type the label.",
+          "Camera unavailable. Allow camera access on a secure connection, upload a photo or type the " +
+            subject +
+            ".",
         );
     }
   }
@@ -111,14 +119,46 @@ export default function LabelScan({ onText, onReading }) {
         }
       }
       setPreview(canvas.toDataURL("image/jpeg", 0.88));
-      onText("");
+      if (!kitchen) onText("");
       onReading(true);
       setMode("reading");
       setMessage("Reading English text on this device…");
       job.timer = setTimeout(() => {
         if (active.current === job)
-          stop("Reading timed out. Try a clearer photo or type the label.");
+          stop(
+            "Reading timed out. Try a clearer photo or type the " +
+              subject +
+              ".",
+          );
       }, 45000);
+      if (produce) {
+        setMessage("Looking for produce on this device…");
+        const small = frame(canvas, canvas.width, canvas.height, 640);
+        const pixels = small
+          .getContext("2d")
+          .getImageData(0, 0, small.width, small.height);
+        const worker = (job.worker = new Worker("/produce-worker.js"));
+        const failed = () => {
+          if (active.current === job)
+            stop("Produce detection unavailable. Enter ingredients by hand.");
+        };
+        worker.onerror = failed;
+        worker.onmessage = ({ data }) => {
+          if (active.current !== job) return;
+          if (!data) {
+            failed();
+            return;
+          }
+          if (data.length) onText(data.join(", "));
+          stop(
+            data.length
+              ? "Check the guesses below before using them."
+              : "No supported produce detected. Try printed names or type ingredients.",
+          );
+        };
+        worker.postMessage(pixels, [pixels.data.buffer]);
+        return;
+      }
       const { createWorker } = await import("tesseract.js");
       if (active.current !== job) return;
       const worker = await createWorker("eng", 1, {
@@ -140,22 +180,38 @@ export default function LabelScan({ onText, onReading }) {
       const { data } = await worker.recognize(canvas);
       if (active.current !== job) return;
       const text = data.text.trim();
-      onText(text);
+      if (!kitchen || text) onText(text);
       stop(
         !text
-          ? "No text detected. Retake the photo or type the label."
+          ? "No text detected. Retake the photo or type the " + subject + "."
           : (data.confidence < 75 ? "Low confidence. " : "") +
               "Compare every line with the pack and correct any errors below.",
       );
     } catch {
       if (active.current === job)
         stop(
-          "Could not read this image. Try a clearer photo or type the label.",
+          "Could not read this image. Try a clearer photo or type the " +
+            subject +
+            ".",
         );
     }
   }
   return (
     <>
+      {kitchen && (
+        <label className="field">
+          Photo type
+          <select
+            aria-label="Photo type"
+            value={produce ? "produce" : "text"}
+            disabled={mode !== "idle"}
+            onChange={(e) => setProduce(e.target.value === "produce")}
+          >
+            <option value="produce">Loose apples, bananas or carrots</option>
+            <option value="text">Printed ingredient names (English)</option>
+          </select>
+        </label>
+      )}
       <div className="lib-chips">
         {mode === "idle" ? (
           <>
@@ -170,7 +226,7 @@ export default function LabelScan({ onText, onReading }) {
           <>
             {mode === "camera" && (
               <button type="button" onClick={() => scan()}>
-                Capture label
+                Capture {subject}
               </button>
             )}
             <button type="button" onClick={() => stop()}>
@@ -183,7 +239,7 @@ export default function LabelScan({ onText, onReading }) {
         hidden
         ref={input}
         type="file"
-        aria-label="Label image"
+        aria-label={kitchen ? "Kitchen image" : "Label image"}
         accept="image/jpeg,image/png,image/webp"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -201,7 +257,11 @@ export default function LabelScan({ onText, onReading }) {
       {preview && mode !== "camera" && mode !== "opening" && (
         <details open>
           <summary>Check the original photo</summary>
-          <img src={preview} alt="Scanned label" style={{ width: "100%" }} />
+          <img
+            src={preview}
+            alt={"Scanned " + subject}
+            style={{ width: "100%" }}
+          />
         </details>
       )}
       <small role="status">{message}</small>
@@ -210,11 +270,11 @@ export default function LabelScan({ onText, onReading }) {
           className="lib-link"
           onClick={() => {
             setPreview("");
-            onText("");
+            if (!kitchen) onText("");
             setMessage("");
           }}
         >
-          Clear photo and text
+          {kitchen ? "Remove photo" : "Clear photo and text"}
         </button>
       )}
     </>

@@ -4,6 +4,8 @@ Changes are grouped by completed development milestone. [PROGRESS.md](PROGRESS.m
 
 ## Unreleased
 
+- Added local kitchen photo recognition, correction and confirmation before recipe matching. Food label checks now quote potential concerns by age and allergy profile, separate possible cross-contact, and accept optional panel values.
+
 - Expanded the collection to 32 sample recipes across four age groups. Each edition now includes cost, texture, allergen tags and choking precautions. Budget-friendly mode keeps only lower-cost options throughout meal planning.
 
 - Added on-device English label scanning from camera or image files, editable transcriptions and potential allergy matches for the active child. No new storage or upload endpoint.

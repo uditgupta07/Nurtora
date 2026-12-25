@@ -73,6 +73,26 @@ async function test() {
     await text.fill("Ingredients: rice");
     await dialog.getByText(/No profile keywords/).waitFor();
     assert.equal(await dialog.getByText(/Potential match/).count(), 0);
+    await dialog.getByText("Needs more information", { exact: true }).waitFor();
+    await dialog
+      .getByRole("checkbox", { name: /I checked the complete/ })
+      .check();
+    await dialog
+      .getByText("No matched concern in the entered text.", { exact: true })
+      .waitFor();
+    await dialog.getByText("Nutrition panel (optional)").click();
+    await dialog.getByLabel(/Sodium \(mg/).fill("701");
+    await dialog.getByText("Known concern", { exact: true }).waitFor();
+    await dialog.getByLabel(/Sodium \(mg/).fill("");
+    await text.fill("Rice, honey");
+    await dialog.getByText(/botulism/).waitFor();
+    await text.fill("Ingredients: rice");
+    assert.equal(
+      await dialog
+        .getByRole("checkbox", { name: /I checked the complete/ })
+        .isChecked(),
+      false,
+    );
     await input.setInputFiles({
       name: "invalid.png",
       mimeType: "image/png",
